@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { MODOS_DE_PERMISSAO, type CardNaTela, type Central, type EstadoDaTela } from '../nucleo/contratos'
+import { MODOS, nomeDaPasta, textoImportados } from './textos'
+
+/** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
+export type Tentar = (pedido: () => Promise<unknown>) => Promise<boolean>
+
+function Dialogo({ titulo, aviso, aoFechar, children }: { titulo: string; aviso: ReactNode; aoFechar: () => void; children: ReactNode }) {
+  const dialogo = useRef<HTMLDialogElement>(null)
+  useEffect(() => dialogo.current!.showModal(), [])
+  return (
+    <dialog ref={dialogo} aria-label={titulo} onClose={aoFechar}>
+      <h2>{titulo}</h2>
+      {aviso}
+      {children}
+    </dialog>
+  )
+}
+
+interface Comum {
+  aviso: ReactNode
+  tentar: Tentar
+  aoFechar: () => void
+}
+
+export function NovoChat({ central, aoCriar, aviso, tentar, aoFechar }: Comum & { central: Central; aoCriar: (id: string) => void }) {
+  const [pasta, setPasta] = useState('')
+
+  async function criar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const campos = new FormData(evento.currentTarget)
+    await tentar(async () => {
+      const id = await central.criarCard({
+        nome: String(campos.get('nome')),
+        pasta,
+        modelo: String(campos.get('modelo')).trim() || null,
+        modoPermissao: campos.get('modo') as CardNaTela['modoPermissao'],
+        sessaoId: null,
+      })
+      aoCriar(id)
+    })
+  }
+
+  return (
+    <Dialogo titulo="Novo chat" aviso={aviso} aoFechar={aoFechar}>
+      <form onSubmit={criar}>
+        <label>
+          Nome
+          <input name="nome" required maxLength={80} autoFocus />
+        </label>
+        <label>
+          Pasta
+          <span className="linha">
+            <input value={pasta} onChange={(e) => setPasta(e.target.value)} required minLength={3} maxLength={260} />
+            <button
+              type="button"
+              onClick={() =>
+                tentar(async () => {
+                  const escolhida = await central.escolherPasta()
+                  if (escolhida) setPasta(escolhida)
+                })
+              }
+            >
+              Escolher pasta
+            </button>
+          </span>
+        </label>
+        <label>
+          Modelo (opcional)
+          <input name="modelo" pattern="[A-Za-z0-9._\[\]\-]{1,64}" placeholder="o padrão do Claude" />
+        </label>
+        <label>
+          Modo de permissão
+          <select name="modo">
+            {MODOS_DE_PERMISSAO.map((modo) => (
+              <option key={modo} value={modo}>
+                {MODOS[modo]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="botoes">
+          <button type="button" onClick={aoFechar}>
+            Cancelar
+          </button>
+          <button className="principal">Criar</button>
+        </div>
+      </form>
+    </Dialogo>
+  )
+}
+
+export function Renomear({ card, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; central: Central }) {
+  return (
+    <Dialogo titulo={`Renomear ${card.nome}`} aviso={aviso} aoFechar={aoFechar}>
+      <form
+        onSubmit={async (evento) => {
+          evento.preventDefault()
+          const nome = String(new FormData(evento.currentTarget).get('nome'))
+          if (await tentar(() => central.mudarCard(card.id, { nome }))) aoFechar()
+        }}
+      >
+        <label>
+          Nome novo
+          <input name="nome" defaultValue={card.nome} required maxLength={80} autoFocus />
+        </label>
+        <div className="botoes">
+          <button type="button" onClick={aoFechar}>
+            Cancelar
+          </button>
+          <button className="principal">Renomear</button>
+        </div>
+      </form>
+    </Dialogo>
+  )
+}
+
+export function Apagar({ card, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; central: Central }) {
+  return (
+    <Dialogo titulo={`Apagar ${card.nome}?`} aviso={aviso} aoFechar={aoFechar}>
+      <p>O card e as ligações dele somem daqui. A conversa continua nos arquivos do Claude.</p>
+      <div className="botoes">
+        <button type="button" onClick={aoFechar} autoFocus>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="perigo"
+          onClick={async () => {
+            if (await tentar(() => central.apagarCard(card.id))) aoFechar()
+          }}
+        >
+          Apagar
+        </button>
+      </div>
+    </Dialogo>
+  )
+}
+
+export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; outros: CardNaTela[]; central: Central }) {
+  return (
+    <Dialogo titulo={`Ligar ${card.nome} a...`} aviso={aviso} aoFechar={aoFechar}>
+      {outros.length === 0 && <p>Não há outro chat para ligar.</p>}
+      <ul className="escolhas">
+        {outros.map((outro) => (
+          <li key={outro.id}>
+            <button
+              type="button"
+              onClick={async () => {
+                if (await tentar(() => central.ligar(card.id, outro.id))) aoFechar()
+              }}
+            >
+              {outro.nome} <small>{nomeDaPasta(outro.pasta)}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="botoes">
+        <button type="button" onClick={aoFechar}>
+          Cancelar
+        </button>
+      </div>
+    </Dialogo>
+  )
+}
+
+export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central }) {
+  const [importados, setImportados] = useState('')
+  return (
+    <Dialogo titulo="Configurações" aviso={aviso} aoFechar={aoFechar}>
+      <label className="marcar">
+        <input
+          type="checkbox"
+          checked={estado.iniciaComWindows}
+          onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))}
+        />
+        Iniciar com o Windows
+      </label>
+      <form
+        onSubmit={(evento) => {
+          evento.preventDefault()
+          const minutosParaDormir = Number(new FormData(evento.currentTarget).get('minutos'))
+          void tentar(() => central.configurar({ minutosParaDormir }))
+        }}
+      >
+        <label>
+          Minutos parado até dormir
+          <span className="linha">
+            <input name="minutos" type="number" min={5} max={1440} required defaultValue={estado.minutosParaDormir} />
+            <button>Salvar</button>
+          </span>
+        </label>
+      </form>
+      <h3>Trazer os chats do nodeterm</h3>
+      <p>O mesmo chat não pode ficar aberto nos dois: feche-o no nodeterm antes de usar aqui.</p>
+      <button type="button" onClick={() => tentar(async () => setImportados(textoImportados(await central.importarDoNodeterm())))}>
+        Importar do nodeterm
+      </button>
+      <p role="status">{importados}</p>
+      <div className="botoes">
+        <button type="button" onClick={aoFechar}>
+          Fechar
+        </button>
+      </div>
+    </Dialogo>
+  )
+}
