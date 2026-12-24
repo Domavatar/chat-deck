@@ -114,6 +114,8 @@ export const eventoDeHookSchema = z.object({
   tool_name: z.string().max(200).optional(),
   prompt: z.string().optional(),
   last_assistant_message: z.string().optional(),
+  /** Subagentes e comandos que continuam depois do fim da resposta. */
+  background_tasks: z.array(z.unknown()).optional(),
 })
 export type EventoDeHook = z.infer<typeof eventoDeHookSchema>
 

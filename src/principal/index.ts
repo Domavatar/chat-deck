@@ -59,7 +59,10 @@ async function subir(): Promise<void> {
   const dados = app.getPath('userData')
   mkdirSync(dados, { recursive: true })
   const banco = abrirBanco(join(dados, 'central.db'))
-  session.defaultSession.setPermissionRequestHandler((_conteudo, _permissao, responde) => responde(false))
+  // Só copiar do terminal; todo o resto é negado.
+  const permitida = (permissao: string) => permissao === 'clipboard-sanitized-write'
+  session.defaultSession.setPermissionRequestHandler((_conteudo, permissao, responde) => responde(permitida(permissao)))
+  session.defaultSession.setPermissionCheckHandler((_conteudo, permissao) => permitida(permissao))
 
   const mentira = teste ? process.env['CENTRAL_TESTE_CLAUDE'] : undefined
   const envia = (canal: string, ...valores: unknown[]) => {
@@ -71,7 +74,7 @@ async function subir(): Promise<void> {
     prefixo: mentira ? [mentira] : [],
     ambiente: process.env,
     pastaDeArquivos: dados,
-    pastaDoClaude: teste && mentira ? join(teste, 'claude') : join(homedir(), '.claude'),
+    pastaDoClaude: teste && mentira ? join(teste, 'claude') : (process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')),
     pastaAppData: teste ?? app.getPath('appData'),
     aoMudar: (estado) => {
       envia('mudou', estado)

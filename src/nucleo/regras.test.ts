@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Atividade, Card, EventoDeHook } from './contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, podeEntregar, quemAcordar, textoDaMensagem } from './regras'
+import { atividadeDepoisDe, deveDormir, excedeuLimite, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from './regras'
 
 const evento = (hook_event_name: EventoDeHook['hook_event_name'], resto: Partial<EventoDeHook> = {}): EventoDeHook => ({
   hook_event_name,
@@ -81,4 +81,11 @@ it('tira ESC e outros controles do nome e do texto', () => {
   expect(texto).toContain('"chat"')
   expect(texto).toContain('m1')
   expect(texto).not.toMatch(/(?![\n\t])\p{Cc}/u)
+})
+
+it('separa a tecla da pessoa do que o terminal manda sozinho', () => {
+  for (const sozinho of ['\x1b[I', '\x1b[O', '\x1b[<35;10;5M', '\x1b[M !!', '\x1b[?62;22c', '\x1b[12;40R', '\x1b]11;rgb:00/00/00\x07']) {
+    expect(pessoaMexeu(sozinho), JSON.stringify(sozinho)).toBe(false)
+  }
+  for (const tecla of ['a', '\r', '\x1b', '\x1b[A', '\x7f', '\x1b[I\r']) expect(pessoaMexeu(tecla), JSON.stringify(tecla)).toBe(true)
 })

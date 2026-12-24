@@ -148,7 +148,11 @@ export function abrirBanco(caminho: string) {
       db.prepare('INSERT OR IGNORE INTO ligacoes (a, b) VALUES (?, ?)').run(...([a, b].sort() as [string, string]))
     },
     desligar(a: string, b: string) {
-      db.prepare('DELETE FROM ligacoes WHERE a = ? AND b = ?').run(...([a, b].sort() as [string, string]))
+      emTransacao(() => {
+        db.prepare('DELETE FROM ligacoes WHERE a = ? AND b = ?').run(...([a, b].sort() as [string, string]))
+        // A ligação é a permissão: sem ela, o que esperava não chega mais.
+        db.prepare("DELETE FROM mensagens WHERE estado IN ('pendente', 'falhou') AND ((origem = ? AND destino = ?) OR (origem = ? AND destino = ?))").run(a, b, b, a)
+      })
     },
     ligacoes(): Ligacao[] {
       return db.prepare('SELECT a, b FROM ligacoes').all().map((linha) => ({ ...(linha as unknown as Ligacao) }))
@@ -181,13 +185,22 @@ export function abrirBanco(caminho: string) {
         return { ...pendente, estado: 'entregando' as const, tentativas: pendente.tentativas + 1 }
       })
     },
-    confirmarMensagem(id: string) {
-      db.prepare("UPDATE mensagens SET estado = 'entregue' WHERE id = ?").run(id)
+    /** Com `destino`, só vale para mensagem daquele card: quem envia conhece o id e poderia citá-lo em outro. */
+    confirmarMensagem(id: string, destino: string | null = null) {
+      db.prepare("UPDATE mensagens SET estado = 'entregue' WHERE id = ?1 AND (?2 IS NULL OR destino = ?2)").run(id, destino)
     },
-    devolverMensagem(id: string) {
+    /** Devolve `true` quando as tentativas acabaram. */
+    devolverMensagem(id: string): boolean {
       db.prepare(
         "UPDATE mensagens SET estado = CASE WHEN tentativas >= ? THEN 'falhou' ELSE 'pendente' END WHERE id = ? AND estado = 'entregando'",
       ).run(TENTATIVAS_MAXIMAS, id)
+      return db.prepare("SELECT 1 FROM mensagens WHERE id = ? AND estado = 'falhou'").get(id) !== undefined
+    },
+    tentarFalhasDeNovo(destino: string) {
+      db.prepare("UPDATE mensagens SET estado = 'pendente', tentativas = 0 WHERE destino = ? AND estado = 'falhou'").run(destino)
+    },
+    mensagensEmEntrega(): Mensagem[] {
+      return db.prepare(`${MENSAGENS} WHERE estado = 'entregando'`).all().map((linha) => ({ ...(linha as unknown as Mensagem) }))
     },
     mensagensEsperando(): Map<string, number> {
       const linhas = db

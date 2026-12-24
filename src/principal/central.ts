@@ -1,19 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
+import { basename, isAbsolute, join, relative } from 'node:path'
 import { abrirCanal, RecusaDoCanal, type Canal } from '../claude/canal'
 import { ambienteDoClaude, argumentosDoClaude } from '../claude/comando'
-import { lerChatsDoNodeterm, sessoesAbertas } from '../claude/importacao'
+import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa } from '../claude/importacao'
 import { abrirTerminal, type Terminal } from '../claude/terminal'
-import { acharTranscricao, lerConversa, ultimaFrase } from '../claude/transcricao'
+import { acharTranscricao, fraseDe, lerConversa, ultimaFrase } from '../claude/transcricao'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard } from '../nucleo/contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
+import { atividadeDepoisDe, deveDormir, excedeuLimite, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
 
 const CONFIRMA_ENTREGA_MS = 20_000
+/** Com a CPU cheia, o console do Windows já levou 31 s para passar 400 caracteres; colar de novo antes disso duplicaria. */
+const DESISTE_DA_ENTREGA_MS = 90_000
+const REFORCOS = 2
 const ESPERA_INICIO_MS = 20_000
 /** A caixa de texto do Claude aparece um pouco depois do SessionStart. */
 const ASSENTA_MS = 2_500
 const INICIOS_JUNTOS = 2
+/** O Claude da subida anterior pode levar alguns segundos para sair. */
+const ESPERA_SESSAO_MS = 10_000
 /** Como textoDaMensagem começa. */
 const ID_DA_MENSAGEM = /\[Mensagem ([0-9a-f-]{36}) /g
 
@@ -24,11 +30,16 @@ interface Vivo {
   paradoDesde: number
   iniciadoEm: number
   subagentes: number
+  emSegundoPlano: number
+  /** A pessoa tocou no teclado depois do último envio: pode haver menu aberto ou texto na caixa. */
+  mexido: boolean
+  apagando: boolean
   naTela: boolean
   tamanho: [colunas: number, linhas: number]
   parar: (() => void) | null
-  entrega: { id: string; desde: number } | null
+  entrega: { id: string; desde: number; reforcos: number } | null
   inicio: Promise<void> | null
+  fim: Promise<void> | null
 }
 
 export interface OpcoesDaCentral {
@@ -54,6 +65,7 @@ export class CentralDeChats {
   private relogio: NodeJS.Timeout | null = null
   private avisoMarcado = false
   private fechando = false
+  private encerramento: Promise<void> | null = null
 
   constructor(private readonly o: OpcoesDaCentral) {}
 
@@ -66,6 +78,9 @@ export class CentralDeChats {
       ler: (_id, alvo, quantas) => this.lerCard(alvo, quantas),
       enviar: (id, alvo, texto) => this.enviar(id, alvo, texto),
     })
+    for (const mensagem of banco.mensagensEmEntrega()) {
+      if (await this.chegou(mensagem.destino, mensagem.id)) banco.confirmarMensagem(mensagem.id)
+    }
     banco.recuperar()
     for (const card of banco.listarCards()) {
       const vivo = this.vivo(card.id)
@@ -77,6 +92,8 @@ export class CentralDeChats {
     await Promise.all(
       Array.from({ length: INICIOS_JUNTOS }, async () => {
         for (let card = fila.shift(); card && !this.fechando; card = fila.shift()) {
+          // A fila é de quando o app subiu; a pessoa pode ter apagado ou pausado o card desde então.
+          if (banco.obterCard(card.id)?.pausado !== false) continue
           await this.acordar(card.id).catch(() => undefined)
           await this.esperaInicio(card.id)
         }
@@ -85,8 +102,11 @@ export class CentralDeChats {
   }
 
   /** Os turnos em curso ficam marcados no banco: é assim que a próxima subida sabe o que foi interrompido. */
-  async encerrar(): Promise<void> {
-    if (this.fechando) return
+  encerrar(): Promise<void> {
+    return (this.encerramento ??= this.fecharTudo())
+  }
+
+  private async fecharTudo(): Promise<void> {
     this.fechando = true
     if (this.relogio) clearInterval(this.relogio)
     await Promise.all(
@@ -131,6 +151,7 @@ export class CentralDeChats {
   }
 
   async apagarCard(id: string): Promise<void> {
+    this.vivo(id).apagando = true
     await this.dormir(id)
     this.vivos.delete(id)
     this.o.banco.apagarCard(id)
@@ -152,9 +173,11 @@ export class CentralDeChats {
     this.mudou()
   }
 
-  acordar(id: string): Promise<void> {
+  async acordar(id: string): Promise<void> {
     const vivo = this.vivo(id)
-    if (vivo.terminal) return Promise.resolve()
+    await vivo.fim
+    if (vivo.apagando) throw new RecusaDoCanal('Esse chat está sendo apagado.')
+    if (vivo.terminal) return
     vivo.inicio ??= this.abrirClaude(id, vivo).finally(() => (vivo.inicio = null))
     return vivo.inicio
   }
@@ -170,7 +193,8 @@ export class CentralDeChats {
     this.soltaTerminal(id, vivo)
     vivo.atividade = this.card(id).pausado ? 'pausado' : 'dormindo'
     this.mudou()
-    await terminal.encerrar()
+    vivo.fim = terminal.encerrar().finally(() => (vivo.fim = null))
+    await vivo.fim
   }
 
   async abrirTerminal(id: string, colunas: number, linhas: number): Promise<string> {
@@ -199,7 +223,11 @@ export class CentralDeChats {
   }
 
   escrever(id: string, dados: string): void {
-    this.vivos.get(id)?.terminal?.escrever(dados)
+    const vivo = this.vivos.get(id)
+    if (!vivo?.terminal) return
+    if (dados === '\x03') vivo.mexido = false
+    else if (pessoaMexeu(dados)) vivo.mexido = true
+    vivo.terminal.escrever(dados)
   }
 
   redimensionar(id: string, colunas: number, linhas: number): void {
@@ -241,11 +269,15 @@ export class CentralDeChats {
         paradoDesde: Date.now(),
         iniciadoEm: 0,
         subagentes: 0,
+        emSegundoPlano: 0,
+        mexido: false,
+        apagando: false,
         naTela: false,
         tamanho: [120, 35],
         parar: null,
         entrega: null,
         inicio: null,
+        fim: null,
       }
       this.vivos.set(id, vivo)
     }
@@ -258,11 +290,21 @@ export class CentralDeChats {
     this.mudou()
     try {
       const card = this.card(id)
-      const sessaoId = card.sessaoId ?? randomUUID()
-      if (card.sessaoId && (await sessoesAbertas(this.o.pastaDoClaude)).has(sessaoId)) {
+      let sessaoId = card.sessaoId ?? randomUUID()
+      const limite = Date.now() + ESPERA_SESSAO_MS
+      while (card.sessaoId && (await abertaEmOutroClaude(this.o.pastaDoClaude, sessaoId))) {
+        if (Date.now() < limite && !this.fechando) {
+          await espera(500)
+          continue
+        }
         throw new RecusaDoCanal('Essa conversa já está aberta em outro programa. Feche lá e tente de novo.')
       }
-      const transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude)
+      let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude)
+      if (transcricao && !(await lerConversa(transcricao, 1))) {
+        // Depois de um /clear o arquivo existe sem mensagem nenhuma, e o Claude se recusa a retomá-lo.
+        transcricao = null
+        sessaoId = randomUUID()
+      }
       if (this.fechando) return
       this.o.banco.registrarSessao(id, sessaoId, transcricao)
       const terminal = abrirTerminal({
@@ -272,7 +314,6 @@ export class CentralDeChats {
           ...argumentosDoClaude({
             card,
             sessaoId,
-            // Sem transcrição não há o que retomar: a conversa nunca chegou a ter uma mensagem.
             retomar: transcricao !== null,
             arquivoDeConfiguracao: this.canal.arquivoDeConfiguracao,
             arquivoMcp: this.canal.arquivoMcp,
@@ -285,6 +326,8 @@ export class CentralDeChats {
       })
       vivo.terminal = terminal
       vivo.subagentes = 0
+      vivo.emSegundoPlano = 0
+      vivo.mexido = false
       const pararSaida = terminal.aoReceber((dados) => {
         if (vivo.naTela) this.o.aoReceberSaida(id, dados)
       })
@@ -311,27 +354,43 @@ export class CentralDeChats {
     vivo.parar = null
     vivo.terminal = null
     this.canal.revogar(id)
-    this.devolveEntrega(vivo)
+    this.devolveEntrega(id, vivo)
   }
 
-  private confirma(vivo: Vivo, mensagem: string): void {
-    this.o.banco.confirmarMensagem(mensagem)
+  private async chegou(cardId: string, mensagem: string): Promise<boolean> {
+    const caminho = this.card(cardId).transcricao
+    return caminho !== null && (await lerConversa(caminho, 50).catch(() => '')).includes(mensagem)
+  }
+
+  private confirma(id: string, vivo: Vivo, mensagem: string): void {
+    this.o.banco.confirmarMensagem(mensagem, id)
     if (vivo.entrega?.id === mensagem) vivo.entrega = null
   }
 
   /** O aviso do Claude pode se perder; antes de mandar de novo, a conversa diz se a mensagem chegou. */
-  private async confereEntrega(card: Card, vivo: Vivo): Promise<void> {
-    const { entrega } = vivo
-    const conversa = card.transcricao ? await lerConversa(card.transcricao, 50).catch(() => '') : ''
-    if (!entrega || vivo.entrega !== entrega || this.fechando) return
-    if (conversa.includes(entrega.id)) this.confirma(vivo, entrega.id)
-    else this.devolveEntrega(vivo)
+  private async confereEntrega(id: string, vivo: Vivo, entrega: { id: string; desde: number }): Promise<void> {
+    const chegou = await this.chegou(id, entrega.id)
+    if (vivo.entrega !== entrega || this.fechando) return
+    if (chegou) this.confirma(id, vivo, entrega.id)
+    else if (Date.now() - entrega.desde > DESISTE_DA_ENTREGA_MS) this.devolveEntrega(id, vivo)
     this.mudou()
   }
 
-  private devolveEntrega(vivo: Vivo): void {
-    if (vivo.entrega) this.o.banco.devolverMensagem(vivo.entrega.id)
+  private devolveEntrega(id: string, vivo: Vivo): void {
+    const { entrega } = vivo
     vivo.entrega = null
+    if (!entrega || !this.o.banco.devolverMensagem(entrega.id)) return
+    vivo.atividade = 'precisa_de_voce'
+    vivo.frase = 'Uma mensagem de outro chat não entrou. Envie algo aqui e ela é tentada de novo.'
+    this.o.avisar(this.card(id))
+  }
+
+  /** O token do card está no ambiente do Claude: um script dele não pode apontar o card para a conversa de outro. */
+  private sessaoValida(id: string, evento: EventoDeHook): boolean {
+    if (this.o.banco.listarCards().some((card) => card.id !== id && card.sessaoId === evento.session_id)) return false
+    if (evento.transcript_path === undefined) return true
+    const dentro = relative(join(this.o.pastaDoClaude, 'projects'), evento.transcript_path)
+    return !dentro.startsWith('..') && !isAbsolute(dentro) && basename(dentro) === `${evento.session_id}.jsonl`
   }
 
   private async esperaInicio(id: string): Promise<void> {
@@ -342,28 +401,39 @@ export class CentralDeChats {
   private recebeEvento(id: string, evento: EventoDeHook): void {
     const { banco } = this.o
     const vivo = this.vivos.get(id)
-    if (!vivo?.terminal || !banco.obterCard(id)) return
+    if (this.fechando || !vivo?.terminal || !banco.obterCard(id) || !this.sessaoValida(id, evento)) return
     const interrompido = this.card(id).emTurno && evento.hook_event_name === 'SessionStart' && evento.source !== 'compact'
     // O SessionEnd do /clear ainda traz a sessão antiga.
     if (evento.hook_event_name !== 'SessionEnd') banco.registrarSessao(id, evento.session_id, evento.transcript_path ?? null)
 
     const antes = vivo.atividade
     vivo.atividade = interrompido ? 'interrompido' : atividadeDepoisDe(antes, evento)
+    // A permissão pedida por um subagente continua na tela depois que a resposta principal termina.
+    if (evento.hook_event_name === 'Stop' && antes === 'precisa_de_voce' && vivo.subagentes > 0) vivo.atividade = antes
     switch (evento.hook_event_name) {
       case 'UserPromptSubmit':
         banco.marcarTurno(id, true)
+        banco.tentarFalhasDeNovo(id)
+        vivo.mexido = false
         // Vale mesmo atrasada, com a mensagem já devolvida à fila: senão ela chegaria duas vezes.
-        for (const [, mensagem] of evento.prompt?.matchAll(ID_DA_MENSAGEM) ?? []) this.confirma(vivo, mensagem!)
+        for (const [, mensagem] of evento.prompt?.matchAll(ID_DA_MENSAGEM) ?? []) this.confirma(id, vivo, mensagem!)
+        break
+      case 'SessionStart':
+        banco.tentarFalhasDeNovo(id)
+        vivo.mexido = false
         break
       case 'Stop':
       case 'StopFailure':
-        if (evento.last_assistant_message) vivo.frase = umaLinha(evento.last_assistant_message)
+        if (evento.last_assistant_message) vivo.frase = fraseDe(evento.last_assistant_message)
+        vivo.emSegundoPlano = evento.background_tasks?.length ?? 0
+        banco.marcarTurno(id, false)
         break
       case 'SubagentStart':
         vivo.subagentes++
         break
       case 'SubagentStop':
         vivo.subagentes = Math.max(0, vivo.subagentes - 1)
+        if (!vivo.subagentes && antes === 'precisa_de_voce' && !this.card(id).emTurno) vivo.atividade = 'parado'
         break
     }
     if (vivo.atividade === 'parado' || vivo.atividade === 'interrompido' || vivo.atividade === 'falhou') banco.marcarTurno(id, false)
@@ -394,21 +464,36 @@ export class CentralDeChats {
   }
 
   private entregar(id: string): void {
+    if (this.fechando) return
     const vivo = this.vivos.get(id)
-    const card = this.o.banco.obterCard(id)
-    if (this.fechando || !vivo || !card || vivo.entrega || !this.o.banco.mensagensEsperando().get(id)) return
+    if (!vivo || !this.o.banco.obterCard(id) || vivo.apagando || vivo.entrega || !this.o.banco.mensagensEsperando().get(id)) return
     if (!vivo.terminal) {
       if (vivo.atividade === 'dormindo') void this.acordar(id).catch(() => undefined)
       return
     }
     if (Date.now() - vivo.paradoDesde < ASSENTA_MS - 100) return
-    if (!podeEntregar({ atividade: vivo.atividade, temRascunho: vivo.terminal.temRascunho() })) return
+    if (vivo.subagentes > 0 || !this.caixaLivre(vivo)) return
     const mensagem = this.o.banco.proximaMensagem(id)
     if (!mensagem) return
-    vivo.entrega = { id: mensagem.id, desde: Date.now() }
+    vivo.entrega = { id: mensagem.id, desde: Date.now(), reforcos: 0 }
     const origem = this.o.banco.obterCard(mensagem.origem)
     // Se o terminal fechar no meio, soltaTerminal já devolveu a mensagem à fila.
     vivo.terminal.colar(textoDaMensagem(mensagem, origem?.nome ?? 'chat apagado')).catch(() => undefined)
+    this.mudou()
+  }
+
+  /** Nada da pessoa na frente do Enter do app: nem pergunta, nem menu, nem texto. */
+  private caixaLivre(vivo: Vivo): boolean {
+    return podeEntregar({ atividade: vivo.atividade, temRascunho: vivo.mexido || (vivo.terminal?.temRascunho() ?? false) })
+  }
+
+  private async confereInterrupcao(id: string, vivo: Vivo, terminal: Terminal): Promise<void> {
+    const { atividade, paradoDesde } = vivo
+    const ociosa = await sessaoOciosa(this.o.pastaDoClaude, terminal.pid)
+    if (!ociosa || this.fechando || vivo.terminal !== terminal || vivo.atividade !== atividade || vivo.paradoDesde !== paradoDesde) return
+    vivo.atividade = this.card(id).emTurno ? 'interrompido' : 'parado'
+    vivo.paradoDesde = Date.now()
+    this.o.banco.marcarTurno(id, false)
     this.mudou()
   }
 
@@ -424,7 +509,14 @@ export class CentralDeChats {
         this.o.avisar(card)
         this.mudou()
       }
-      if (vivo.entrega && agora - vivo.entrega.desde > CONFIRMA_ENTREGA_MS) void this.confereEntrega(card, vivo)
+      if (vivo.entrega && agora - vivo.entrega.desde > CONFIRMA_ENTREGA_MS) void this.confereEntrega(card.id, vivo, vivo.entrega)
+      // O Claude às vezes toma o Enter logo depois de uma colagem como parte dela.
+      else if (vivo.entrega && agora - vivo.entrega.desde > 4_000 && vivo.entrega.reforcos < REFORCOS && this.caixaLivre(vivo)) {
+        vivo.entrega.reforcos++
+        vivo.terminal?.escrever('\r')
+      }
+      const emAberto = vivo.atividade === 'trabalhando' || (vivo.atividade === 'precisa_de_voce' && vivo.mexido)
+      if (vivo.terminal && emAberto && agora - vivo.paradoDesde > 5_000) void this.confereInterrupcao(card.id, vivo, vivo.terminal)
       this.entregar(card.id)
       const dorme = deveDormir({
         atividade: vivo.atividade,
@@ -432,12 +524,13 @@ export class CentralDeChats {
         agora,
         minutosParaDormir,
         sempreAcordado: card.sempreAcordado,
-        subagentes: vivo.subagentes,
+        subagentes: vivo.subagentes + vivo.emSegundoPlano,
         terminalAberto: vivo.naTela,
         temRascunho: vivo.terminal?.temRascunho() ?? false,
-        mensagensEsperando: (esperando.get(card.id) ?? 0) + (vivo.entrega ? 1 : 0),
+        // Uma tecla esquecida seguraria a fila para sempre; dormir limpa a caixa, e a mensagem acorda o chat.
+        mensagensEsperando: vivo.mexido ? 0 : (esperando.get(card.id) ?? 0),
       })
-      if (dorme) void this.dormir(card.id)
+      if (dorme) void this.dormir(card.id).catch(() => undefined)
     }
   }
 
@@ -450,8 +543,4 @@ export class CentralDeChats {
       if (!this.fechando) this.o.aoMudar(this.estado())
     }, 50)
   }
-}
-
-function umaLinha(texto: string): string {
-  return texto.slice(0, 400).replace(/\s+/g, ' ').trim().slice(0, 140)
 }

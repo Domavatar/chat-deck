@@ -6,4 +6,10 @@ asarUnpack: ['node_modules/node-pty/**']
 # O node-pty já traz o binário pronto para Windows x64.
 npmRebuild: false
 win: { target: nsis, icon: recursos/icone.png }
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
 nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }

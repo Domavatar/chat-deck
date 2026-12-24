@@ -2,7 +2,7 @@
 // Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const args = process.argv.slice(2)
@@ -15,12 +15,17 @@ const pasta = join(process.env.CENTRAL_TESTE, 'claude', 'projects', 'teste')
 mkdirSync(pasta, { recursive: true })
 let sessao = tem('--resume') ? valor('--resume') : valor('--session-id')
 const arquivo = () => join(pasta, `${sessao}.jsonl`)
-if (tem('--resume') && !existsSync(arquivo())) {
+const conversa = () => (existsSync(arquivo()) ? readFileSync(arquivo(), 'utf8') : '')
+if (tem('--resume') && !conversa().includes('"type":"user"')) {
   console.log('No conversation found')
   process.exit(1)
 }
 const { hooks } = JSON.parse(readFileSync(valor('--settings'), 'utf8'))
 const mcp = JSON.parse(readFileSync(valor('--mcp-config'), 'utf8')).mcpServers.central
+const sessoes = join(process.env.CENTRAL_TESTE, 'claude', 'sessions')
+mkdirSync(sessoes, { recursive: true })
+const situacao = (status) => writeFileSync(join(sessoes, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: sessao, status }))
+situacao('idle')
 const troca = (texto) => texto.replace(/\$\{?CENTRAL_TOKEN\}?/g, process.env.CENTRAL_TOKEN)
 const cabecalhos = (h) => Object.fromEntries(Object.entries(h.headers ?? {}).map(([k, v]) => [k, troca(v)]))
 
@@ -41,17 +46,27 @@ const chama = (method, params) =>
   }).then((r) => r.json())
 
 let surdo = false
+let interrompe = () => undefined
 async function responde(texto) {
+  situacao('busy')
   if (!surdo) await hook('UserPromptSubmit', { prompt: texto })
   surdo = texto === 'perde o aviso'
   grava('user', texto)
   const demora = /^demora (\d+)/.exec(texto)
-  if (demora) await new Promise((r) => setTimeout(r, Number(demora[1])))
+  if (demora) {
+    const parou = await new Promise((r) => {
+      interrompe = () => r(true)
+      setTimeout(() => r(false), Number(demora[1]))
+    })
+    // Como o Claude: interromper não dispara hook nenhum.
+    if (parou) return situacao('idle')
+  }
   const usa = /^usa enviar (\S+) (.+)$/.exec(texto)
   let resposta = `ouvi: ${texto.trim().split(/[\r\n]/).at(-1)}`
   if (usa) resposta = JSON.stringify((await chama('tools/call', { name: 'enviar', arguments: { chat: usa[1], texto: usa[2] } })).result)
   grava('assistant', resposta)
   console.log(resposta)
+  situacao('idle')
   await hook('Stop', { last_assistant_message: resposta })
 }
 
@@ -60,6 +75,7 @@ process.stdin.setEncoding('utf8')
 let linha = ''
 let fila = hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' }).then(() => console.log(`pronto ${sessao}`))
 process.stdin.on('data', (dados) => {
+  if (dados === '\x1b') return interrompe()
   // eslint-disable-next-line no-control-regex
   for (const parte of dados.replace(/\x1b\[20[01]~/g, '').split(/(\r)/)) {
     if (parte !== '\r') {
@@ -68,10 +84,13 @@ process.stdin.on('data', (dados) => {
     }
     const pedido = linha
     linha = ''
+    if (!pedido) continue
     fila = fila.then(async () => {
       if (pedido !== '/clear') return responde(pedido)
       await hook('SessionEnd', { reason: 'clear' })
       sessao = randomUUID()
+      appendFileSync(arquivo(), JSON.stringify({ type: 'custom-title', sessionId: sessao }) + '\n')
+      situacao('idle')
       await hook('SessionStart', { source: 'clear' })
       console.log(`limpo ${sessao}`)
     })

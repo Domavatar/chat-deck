@@ -395,6 +395,12 @@ main {
   height: 100%;
 }
 
+/* O xterm 6 desenha a própria barra de rolagem; a nativa sobra no rodapé, em preto. */
+.tela .xterm .xterm-viewport {
+  background: #14161a;
+  overflow-y: hidden;
+}
+
 dialog {
   width: min(440px, calc(100vw - 32px));
   padding: 16px;

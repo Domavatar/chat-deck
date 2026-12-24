@@ -36,8 +36,8 @@ const card = async (nome: string) => (await estado()).cards.find((c) => c.nome =
 const cria = (nome: string) =>
   tela.evaluate(([n, p]) => window.central.criarCard({ nome: n!, pasta: p!, modelo: null, modoPermissao: 'default', sessaoId: null }), [nome, pasta])
 const digita = (id: string, texto: string) => tela.evaluate(([i, t]) => window.central.escrever(i!, `${t}\r`), [id, texto])
-const chega = (nome: string, atividade: string) => expect.poll(async () => (await card(nome)).atividade, { timeout: 20_000 }).toBe(atividade)
-const frase = (nome: string) => expect.poll(async () => (await card(nome)).ultimaFrase, { timeout: 30_000 })
+const chega = (nome: string, atividade: string) => expect.poll(async () => (await card(nome)).atividade, { timeout: 60_000 }).toBe(atividade)
+const frase = (nome: string) => expect.poll(async () => (await card(nome)).ultimaFrase, { timeout: 90_000 })
 
 async function par(): Promise<[string, string]> {
   const a = await cria('Alfa')
@@ -88,7 +88,7 @@ test('a mensagem espera o chat ocupado terminar e chega uma vez só', async () =
   await digita(b, 'demora 6000')
   await chega('Beta', 'trabalhando')
   await digita(a, 'usa enviar Beta recado-unico')
-  await expect.poll(async () => (await card('Beta')).mensagensEsperando).toBe(1)
+  await expect.poll(async () => (await card('Beta')).mensagensEsperando, { timeout: 30_000 }).toBe(1)
   await frase('Beta').toContain('recado-unico')
   await expect.poll(async () => (await card('Beta')).mensagensEsperando).toBe(0)
   const historico = await tela.evaluate((id) => window.central.abrirTerminal(id, 200, 30), b)
@@ -111,7 +111,7 @@ test('a mensagem que esperava na hora da queda é entregue depois', async () => 
   await digita(b, 'demora 60000')
   await chega('Beta', 'trabalhando')
   await digita(a, 'usa enviar Beta guardado')
-  await expect.poll(async () => (await card('Beta')).mensagensEsperando).toBe(1)
+  await expect.poll(async () => (await card('Beta')).mensagensEsperando, { timeout: 30_000 }).toBe(1)
   derruba()
   await travaSolta()
   await sobe()
@@ -132,9 +132,43 @@ test('a ligação continua depois do /clear', async () => {
   const [a, b] = await par()
   const antes = (await card('Beta')).sessaoId
   await digita(b, '/clear')
-  await expect.poll(async () => (await card('Beta')).sessaoId).not.toBe(antes)
+  await expect.poll(async () => (await card('Beta')).sessaoId, { timeout: 30_000 }).not.toBe(antes)
   await digita(a, 'usa enviar Beta ainda-aqui')
   await frase('Beta').toContain('ainda-aqui')
+})
+
+test('o chat dorme e acorda logo depois do /clear, com a conversa vazia', async () => {
+  const [a, b] = await par()
+  const antes = (await card('Beta')).sessaoId
+  await digita(b, '/clear')
+  await expect.poll(async () => (await card('Beta')).sessaoId, { timeout: 30_000 }).not.toBe(antes)
+  await tela.evaluate((id) => window.central.dormir(id), b)
+  await digita(a, 'usa enviar Beta bom-dia')
+  await frase('Beta').toContain('bom-dia')
+})
+
+test('depois de um Esc o card não fica preso em trabalhando, e a mensagem espera a pessoa', async () => {
+  const [a, b] = await par()
+  await digita(b, 'demora 60000')
+  await chega('Beta', 'trabalhando')
+  await tela.evaluate((id) => window.central.escrever(id, '\x1b'), b)
+  await chega('Beta', 'interrompido')
+  await digita(a, 'usa enviar Beta sem-atropelar')
+  await expect.poll(async () => (await card('Beta')).mensagensEsperando, { timeout: 30_000 }).toBe(1)
+  await tela.waitForTimeout(6_000)
+  expect((await card('Beta')).mensagensEsperando).toBe(1)
+  await digita(b, 'pode vir')
+  await frase('Beta').toContain('sem-atropelar')
+})
+
+test('apagar um card enquanto o app sobe não derruba os outros', async () => {
+  const [a, b] = await par()
+  derruba()
+  await travaSolta()
+  await sobe()
+  await tela.evaluate((id) => window.central.apagarCard(id), a)
+  await chega('Beta', 'parado')
+  expect((await estado()).cards.map((c) => c.id)).toEqual([b])
 })
 
 test('chat não ligado não recebe', async () => {

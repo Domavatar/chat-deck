@@ -97,7 +97,10 @@ export async function lerConversa(caminho: string, quantas: number): Promise<str
 
 /** A última linha com palavras que o Claude escreveu, para o card. */
 export async function ultimaFrase(caminho: string): Promise<string> {
-  const texto = (await lerFalas(caminho)).findLast((fala) => fala.autor === 'assistant' && fala.texto)?.texto ?? ''
+  return fraseDe((await lerFalas(caminho)).findLast((fala) => fala.autor === 'assistant' && fala.texto)?.texto ?? '')
+}
+
+export function fraseDe(texto: string): string {
   const frase = texto.split('\n').findLast((linha) => /\p{L}/u.test(linha))?.trim() ?? ''
   if (frase.length <= TETO_DA_FRASE) return frase
   // Sem a metade de um emoji cortado ao meio.

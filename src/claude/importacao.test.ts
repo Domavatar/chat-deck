@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { lerChatsDoNodeterm, sessoesAbertas } from './importacao'
+import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa, sessoesAbertas } from './importacao'
 
 let raiz: string
 beforeEach(() => void (raiz = mkdtempSync(join(tmpdir(), 'central-importacao-'))))
@@ -80,4 +80,17 @@ it('devolve só as sessões de processo vivo', async () => {
   gravar('{ quebrado', 'sessions', 'ruim.json')
   expect(await sessoesAbertas(raiz)).toEqual(new Set([id(1)]))
   expect(await sessoesAbertas(join(raiz, 'nada'))).toEqual(new Set())
+})
+
+it('pid reaproveitado por outro programa não conta como conversa aberta', async () => {
+  gravar({ pid: process.pid, sessionId: id(1) }, 'sessions', 'viva.json')
+  expect(await abertaEmOutroClaude(raiz, id(1))).toBe(false)
+  expect(await abertaEmOutroClaude(raiz, id(1), 'node.exe')).toBe(true)
+  expect(await abertaEmOutroClaude(raiz, id(2), 'node.exe')).toBe(false)
+}, 30_000)
+
+it('diz se a sessão está ociosa, e na dúvida diz que não', async () => {
+  gravar({ pid: 41, sessionId: id(1), status: 'idle' }, 'sessions', '41.json')
+  gravar({ pid: 42, sessionId: id(2), status: 'busy' }, 'sessions', '42.json')
+  expect(await Promise.all([41, 42, 43].map((pid) => sessaoOciosa(raiz, pid)))).toEqual([true, false, false])
 })
