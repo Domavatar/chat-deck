@@ -1,0 +1,9 @@
+appId: br.domavatar.central-de-chats
+productName: Central de chats
+directories: { output: dist }
+files: [out, recursos/icone.png, package.json]
+asarUnpack: ['node_modules/node-pty/**']
+# O node-pty já traz o binário pronto para Windows x64.
+npmRebuild: false
+win: { target: nsis, icon: recursos/icone.png }
+nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }

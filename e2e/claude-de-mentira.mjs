@@ -1,0 +1,79 @@
+// Faz o papel do claude no E2E: mesmos argumentos, hooks, conversa em JSONL e ferramentas MCP.
+// Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
+import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const args = process.argv.slice(2)
+const valor = (nome) => {
+  const junto = args.find((a) => a.startsWith(`${nome}=`))
+  return junto ? junto.slice(nome.length + 1) : args[args.indexOf(nome) + 1]
+}
+const tem = (nome) => args.some((a) => a === nome || a.startsWith(`${nome}=`))
+const pasta = join(process.env.CENTRAL_TESTE, 'claude', 'projects', 'teste')
+mkdirSync(pasta, { recursive: true })
+let sessao = tem('--resume') ? valor('--resume') : valor('--session-id')
+const arquivo = () => join(pasta, `${sessao}.jsonl`)
+if (tem('--resume') && !existsSync(arquivo())) {
+  console.log('No conversation found')
+  process.exit(1)
+}
+const { hooks } = JSON.parse(readFileSync(valor('--settings'), 'utf8'))
+const mcp = JSON.parse(readFileSync(valor('--mcp-config'), 'utf8')).mcpServers.central
+const troca = (texto) => texto.replace(/\$\{?CENTRAL_TOKEN\}?/g, process.env.CENTRAL_TOKEN)
+const cabecalhos = (h) => Object.fromEntries(Object.entries(h.headers ?? {}).map(([k, v]) => [k, troca(v)]))
+
+async function hook(nome, dados = {}) {
+  const corpo = JSON.stringify({ hook_event_name: nome, session_id: sessao, transcript_path: arquivo(), cwd: process.cwd(), ...dados })
+  for (const h of (hooks[nome] ?? []).flatMap((g) => g.hooks)) {
+    if (h.type === 'http') await fetch(h.url, { method: 'POST', headers: { 'content-type': 'application/json', ...cabecalhos(h) }, body: corpo }).catch(() => undefined)
+    else spawnSync(h.command, h.args ?? [], { input: corpo })
+  }
+}
+const grava = (type, texto) =>
+  appendFileSync(arquivo(), JSON.stringify({ type, sessionId: sessao, message: { role: type, content: [{ type: 'text', text: texto }] } }) + '\n')
+const chama = (method, params) =>
+  fetch(mcp.url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...cabecalhos(mcp) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  }).then((r) => r.json())
+
+let surdo = false
+async function responde(texto) {
+  if (!surdo) await hook('UserPromptSubmit', { prompt: texto })
+  surdo = texto === 'perde o aviso'
+  grava('user', texto)
+  const demora = /^demora (\d+)/.exec(texto)
+  if (demora) await new Promise((r) => setTimeout(r, Number(demora[1])))
+  const usa = /^usa enviar (\S+) (.+)$/.exec(texto)
+  let resposta = `ouvi: ${texto.trim().split(/[\r\n]/).at(-1)}`
+  if (usa) resposta = JSON.stringify((await chama('tools/call', { name: 'enviar', arguments: { chat: usa[1], texto: usa[2] } })).result)
+  grava('assistant', resposta)
+  console.log(resposta)
+  await hook('Stop', { last_assistant_message: resposta })
+}
+
+process.stdin.setRawMode?.(true)
+process.stdin.setEncoding('utf8')
+let linha = ''
+let fila = hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' }).then(() => console.log(`pronto ${sessao}`))
+process.stdin.on('data', (dados) => {
+  // eslint-disable-next-line no-control-regex
+  for (const parte of dados.replace(/\x1b\[20[01]~/g, '').split(/(\r)/)) {
+    if (parte !== '\r') {
+      linha += parte
+      continue
+    }
+    const pedido = linha
+    linha = ''
+    fila = fila.then(async () => {
+      if (pedido !== '/clear') return responde(pedido)
+      await hook('SessionEnd', { reason: 'clear' })
+      sessao = randomUUID()
+      await hook('SessionStart', { source: 'clear' })
+      console.log(`limpo ${sessao}`)
+    })
+  }
+})

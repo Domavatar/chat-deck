@@ -7,5 +7,6 @@ export default ts.config(
   { ignores: ['node_modules', 'out', 'dist', '.nodeterm', 'electron.vite.config.ts.*'] },
   js.configs.recommended,
   ts.configs.recommended,
+  { files: ['e2e/*.mjs'], rules: { 'no-undef': 'off' } },
   { files: ['src/nucleo/**'], ignores: ['**/*.test.ts'], rules: proibe('node:*', 'electron', 'node-pty', 'react', '../dados/*', '../claude/*', '../principal/*', '../janela/*') },
 )
