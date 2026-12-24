@@ -101,7 +101,7 @@ export async function ultimaFrase(caminho: string): Promise<string> {
 }
 
 export function fraseDe(texto: string): string {
-  const frase = texto.split('\n').findLast((linha) => /\p{L}/u.test(linha))?.trim() ?? ''
+  const frase = texto.split('\n').findLast((linha) => /[\p{L}\p{N}]/u.test(linha))?.trim() ?? ''
   if (frase.length <= TETO_DA_FRASE) return frase
   // Sem a metade de um emoji cortado ao meio.
   return `${frase.slice(0, TETO_DA_FRASE - 1).replace(/[\ud800-\udbff]$/, '')}…`

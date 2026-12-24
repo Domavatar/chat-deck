@@ -50,7 +50,7 @@ const FERRAMENTAS = {
     argumentos: z.strictObject({ chat, quantas: z.number().int().min(1).max(50).default(15) }),
   },
   enviar: {
-    description: 'Envia uma mensagem a um chat ligado. Grava e entrega quando ele puder receber; não espera resposta.',
+    description: 'Envia uma mensagem a um chat ligado. Grava e entrega quando ele puder receber. A resposta, se houver, chega depois como mensagem neste chat; não fique esperando por ela.',
     argumentos: z.strictObject({ chat, texto: z.string().min(1).max(20000) }),
   },
 }

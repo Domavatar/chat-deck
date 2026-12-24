@@ -9,8 +9,11 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Etapa 2: as quatro fatias (dados, terminais, canal, janela), juntas em `feat/juncao`.
 - Etapa 3: orquestração (`src/principal/`), ponte, bandeja e E2E com um Claude de mentira (`e2e/`).
 
+- Etapa 4: revisão de segurança (13 achados, todos tratados) e prova com o Claude real: mensagem entre chats, Esc, queda no meio da resposta, `/clear`, dormir e acordar.
+- Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
+
 ## Próximo passo exato
-Etapa 4 do plano: provar com o Claude real, medir a memória e fazer a revisão de segurança.
+Piloto: instalar, importar os chats do nodeterm e usar por um dia. Falta a prova de 4 horas ligado.
 
 ## Armadilhas
 - O nodeterm é BUSL-1.1: não copiar nem adaptar código dele.
@@ -20,3 +23,5 @@ Etapa 4 do plano: provar com o Claude real, medir a memória e fazer a revisão 
 - O Electron 45 baixa o binário na primeira execução. Rodar `npx install-electron` antes do E2E, senão os testes disputam o download.
 - Com a CPU em 100%, o Windows leva dezenas de segundos para soltar um Electron que já saiu. Acontece até com um app vazio.
 - Briefing passado pelo nodeterm com `--prompt-file` no Windows chega cortado na primeira aspa dupla. Não usar aspas duplas nele.
+- O Claude não avisa quando a pessoa interrompe com Esc; o app lê `status` em `~/.claude/sessions/<pid>.json`, que não é documentado.
+- O console do Windows passa texto colado aos poucos. Com a CPU cheia, 400 caracteres já levaram 31 s; por isso o app espera 90 s antes de colar de novo.
