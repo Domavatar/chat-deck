@@ -1,0 +1,225 @@
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import type { Card, Config, Ligacao, Mensagem, MudancaDeCard, NovoCard } from '../nucleo/contratos'
+
+const TENTATIVAS_MAXIMAS = 5
+
+// Só acrescente no fim: a posição na lista é o número gravado em user_version.
+const MIGRACOES = [
+  `
+  CREATE TABLE cards (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    pasta TEXT NOT NULL,
+    modelo TEXT,
+    modo_permissao TEXT NOT NULL,
+    pausado INTEGER NOT NULL DEFAULT 0,
+    sempre_acordado INTEGER NOT NULL DEFAULT 0,
+    ordem INTEGER NOT NULL,
+    sessao_id TEXT,
+    em_turno INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE sessoes (
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    sessao_id TEXT NOT NULL,
+    transcricao TEXT,
+    PRIMARY KEY (card_id, sessao_id)
+  );
+  CREATE TABLE ligacoes (
+    a TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    b TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    PRIMARY KEY (a, b),
+    CHECK (a < b)
+  );
+  CREATE TABLE mensagens (
+    seq INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    origem TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    destino TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    texto TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendente',
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    criada_em INTEGER NOT NULL
+  );
+  CREATE TABLE config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+  `,
+]
+
+const COLUNAS_MUDAVEIS: Record<keyof MudancaDeCard, string> = {
+  nome: 'nome',
+  modelo: 'modelo',
+  modoPermissao: 'modo_permissao',
+  pausado: 'pausado',
+  sempreAcordado: 'sempre_acordado',
+  ordem: 'ordem',
+}
+
+const CARDS = `
+  SELECT c.id, c.nome, c.pasta, c.modelo, c.modo_permissao AS modoPermissao, c.pausado,
+    c.sempre_acordado AS sempreAcordado, c.ordem, c.sessao_id AS sessaoId, s.transcricao, c.em_turno AS emTurno
+  FROM cards c LEFT JOIN sessoes s ON s.card_id = c.id AND s.sessao_id = c.sessao_id`
+
+const MENSAGENS = 'SELECT id, origem, destino, texto, estado, tentativas, criada_em AS criadaEm FROM mensagens'
+
+function paraCard(linha: Record<string, unknown>): Card {
+  return {
+    ...(linha as unknown as Card),
+    pausado: linha.pausado === 1,
+    sempreAcordado: linha.sempreAcordado === 1,
+    emTurno: linha.emTurno === 1,
+  }
+}
+
+export type Banco = ReturnType<typeof abrirBanco>
+
+export function abrirBanco(caminho: string) {
+  const db = new DatabaseSync(caminho)
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL')
+
+  function emTransacao<T>(fazer: () => T): T {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const retorno = fazer()
+      db.exec('COMMIT')
+      return retorno
+    } catch (erro) {
+      db.exec('ROLLBACK')
+      throw erro
+    }
+  }
+
+  const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  for (let i = versao; i < MIGRACOES.length; i++) {
+    emTransacao(() => db.exec(`${MIGRACOES[i]}; PRAGMA user_version = ${i + 1}`))
+  }
+
+  function obterCard(id: string): Card | null {
+    const linha = db.prepare(`${CARDS} WHERE c.id = ?`).get(id)
+    return linha ? paraCard(linha) : null
+  }
+
+  function registrarNoHistorico(cardId: string, sessaoId: string, transcricao: string | null) {
+    db.prepare(
+      `INSERT INTO sessoes (card_id, sessao_id, transcricao) VALUES (?, ?, ?)
+       ON CONFLICT (card_id, sessao_id) DO UPDATE SET transcricao = COALESCE(excluded.transcricao, transcricao)`,
+    ).run(cardId, sessaoId, transcricao)
+  }
+
+  return {
+    listarCards(): Card[] {
+      return db.prepare(`${CARDS} ORDER BY c.ordem, c.rowid`).all().map(paraCard)
+    },
+    obterCard,
+    criarCard(novo: NovoCard): Card {
+      const id = randomUUID()
+      emTransacao(() => {
+        db.prepare(
+          `INSERT INTO cards (id, nome, pasta, modelo, modo_permissao, sessao_id, ordem)
+           VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(ordem) + 1, 0) FROM cards))`,
+        ).run(id, novo.nome, novo.pasta, novo.modelo, novo.modoPermissao, novo.sessaoId)
+        if (novo.sessaoId) registrarNoHistorico(id, novo.sessaoId, null)
+      })
+      return obterCard(id)!
+    },
+    mudarCard(id: string, mudanca: MudancaDeCard) {
+      const campos = (Object.keys(COLUNAS_MUDAVEIS) as (keyof MudancaDeCard)[]).filter((campo) => mudanca[campo] !== undefined)
+      if (!campos.length) return
+      const valores = campos.map((campo) => {
+        const valor = mudanca[campo]!
+        return typeof valor === 'boolean' ? Number(valor) : valor
+      })
+      db.prepare(`UPDATE cards SET ${campos.map((campo) => `${COLUNAS_MUDAVEIS[campo]} = ?`).join(', ')} WHERE id = ?`).run(...valores, id)
+    },
+    apagarCard(id: string) {
+      db.prepare('DELETE FROM cards WHERE id = ?').run(id)
+    },
+    registrarSessao(cardId: string, sessaoId: string, transcricao: string | null) {
+      emTransacao(() => {
+        registrarNoHistorico(cardId, sessaoId, transcricao)
+        db.prepare('UPDATE cards SET sessao_id = ? WHERE id = ?').run(sessaoId, cardId)
+      })
+    },
+    marcarTurno(cardId: string, emTurno: boolean) {
+      db.prepare('UPDATE cards SET em_turno = ? WHERE id = ?').run(Number(emTurno), cardId)
+    },
+
+    ligar(a: string, b: string) {
+      if (a === b) throw new Error('Um card não se liga a ele mesmo.')
+      db.prepare('INSERT OR IGNORE INTO ligacoes (a, b) VALUES (?, ?)').run(...([a, b].sort() as [string, string]))
+    },
+    desligar(a: string, b: string) {
+      db.prepare('DELETE FROM ligacoes WHERE a = ? AND b = ?').run(...([a, b].sort() as [string, string]))
+    },
+    ligacoes(): Ligacao[] {
+      return db.prepare('SELECT a, b FROM ligacoes').all().map((linha) => ({ ...(linha as unknown as Ligacao) }))
+    },
+    ligadosDe(id: string): string[] {
+      return db
+        .prepare('SELECT b AS outro FROM ligacoes WHERE a = ? UNION ALL SELECT a FROM ligacoes WHERE b = ?')
+        .all(id, id)
+        .map((linha) => linha.outro as string)
+    },
+
+    guardarMensagem(origem: string, destino: string, texto: string): Mensagem {
+      const mensagem: Mensagem = { id: randomUUID(), origem, destino, texto, estado: 'pendente', tentativas: 0, criadaEm: Date.now() }
+      db.prepare('INSERT INTO mensagens (id, origem, destino, texto, criada_em) VALUES (?, ?, ?, ?, ?)').run(
+        mensagem.id,
+        origem,
+        destino,
+        texto,
+        mensagem.criadaEm,
+      )
+      return mensagem
+    },
+    proximaMensagem(destino: string): Mensagem | null {
+      return emTransacao(() => {
+        if (db.prepare("SELECT 1 FROM mensagens WHERE destino = ? AND estado = 'entregando'").get(destino)) return null
+        const linha = db.prepare(`${MENSAGENS} WHERE destino = ? AND estado = 'pendente' ORDER BY seq LIMIT 1`).get(destino)
+        if (!linha) return null
+        const pendente = linha as unknown as Mensagem
+        db.prepare("UPDATE mensagens SET estado = 'entregando', tentativas = tentativas + 1 WHERE id = ?").run(pendente.id)
+        return { ...pendente, estado: 'entregando' as const, tentativas: pendente.tentativas + 1 }
+      })
+    },
+    confirmarMensagem(id: string) {
+      db.prepare("UPDATE mensagens SET estado = 'entregue' WHERE id = ?").run(id)
+    },
+    devolverMensagem(id: string) {
+      db.prepare(
+        "UPDATE mensagens SET estado = CASE WHEN tentativas >= ? THEN 'falhou' ELSE 'pendente' END WHERE id = ? AND estado = 'entregando'",
+      ).run(TENTATIVAS_MAXIMAS, id)
+    },
+    mensagensEsperando(): Map<string, number> {
+      const linhas = db
+        .prepare("SELECT destino, COUNT(*) AS total FROM mensagens WHERE estado IN ('pendente', 'entregando') GROUP BY destino")
+        .all()
+      return new Map(linhas.map((linha) => [linha.destino as string, linha.total as number]))
+    },
+    recuperar() {
+      db.exec("UPDATE mensagens SET estado = 'pendente' WHERE estado = 'entregando'")
+    },
+
+    lerConfig(): Required<Config> {
+      const gravada = db
+        .prepare('SELECT chave, valor FROM config')
+        .all()
+        .map((linha) => [linha.chave as string, JSON.parse(linha.valor as string)])
+      return { iniciaComWindows: true, minutosParaDormir: 30, ...Object.fromEntries(gravada) }
+    },
+    gravarConfig(config: Config) {
+      const gravar = db.prepare('INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor')
+      emTransacao(() => {
+        for (const [chave, valor] of Object.entries(config)) {
+          if (valor !== undefined) gravar.run(chave, JSON.stringify(valor))
+        }
+      })
+    },
+
+    copiarPara(destino: string) {
+      db.prepare('VACUUM INTO ?').run(destino)
+    },
+    fechar() {
+      db.close()
+    },
+  }
+}
