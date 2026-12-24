@@ -8,7 +8,6 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Leitura do nodeterm 0.5.3, medição de memória e provas com Claude real. Resultados no plano.
 - Etapa 2: as quatro fatias (dados, terminais, canal, janela), juntas em `feat/juncao`.
 - Etapa 3: orquestração (`src/principal/`), ponte, bandeja e E2E com um Claude de mentira (`e2e/`).
-
 - Etapa 4: revisão de segurança (13 achados, todos tratados) e prova com o Claude real: mensagem entre chats, Esc, queda no meio da resposta, `/clear`, dormir e acordar.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
@@ -25,3 +24,5 @@ Piloto: instalar, importar os chats do nodeterm e usar por um dia. Falta a prova
 - Briefing passado pelo nodeterm com `--prompt-file` no Windows chega cortado na primeira aspa dupla. Não usar aspas duplas nele.
 - O Claude não avisa quando a pessoa interrompe com Esc; o app lê `status` em `~/.claude/sessions/<pid>.json`, que não é documentado.
 - O console do Windows passa texto colado aos poucos. Com a CPU cheia, 400 caracteres já levaram 31 s; por isso o app espera 90 s antes de colar de novo.
+- Em 24/12/2026, com a máquina cheia, dois apps de teste fecharam juntos às 14:27 sem registro de quebra, e um abortou ao sair às 14:32 com o depurador do Playwright preso. Nenhum dos dois se repetiu. Se voltar, rodar o E2E com `DEBUG=pw:browser`, que mostra o código de saída.
+- Não gerar o instalador junto com o E2E: a carga estoura os prazos.

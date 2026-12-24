@@ -420,6 +420,8 @@ export class CentralDeChats {
         break
       case 'SessionStart':
         banco.tentarFalhasDeNovo(id)
+        // A frase era o aviso de que o Claude não começava.
+        if (antes === 'precisa_de_voce') vivo.frase = ''
         vivo.mexido = false
         break
       case 'Stop':

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -126,6 +126,17 @@ test('a mensagem acorda o chat que dorme', async () => {
   await chega('Beta', 'dormindo')
   await digita(a, 'usa enviar Beta acorda')
   await frase('Beta').toContain('acorda')
+})
+
+test('um início lento avisa a pessoa, e a mensagem entra quando o chat começa', async () => {
+  const [a, b] = await par()
+  await tela.evaluate((id) => window.central.dormir(id), b)
+  writeFileSync(join(pasta, 'inicio-lento'), '')
+  await digita(a, 'usa enviar Beta demorou')
+  await chega('Beta', 'precisa_de_voce')
+  await chega('Beta', 'parado')
+  expect((await card('Beta')).ultimaFrase).not.toContain('espera uma resposta')
+  await frase('Beta').toContain('demorou')
 })
 
 test('a ligação continua depois do /clear', async () => {

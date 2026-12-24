@@ -235,6 +235,7 @@ export async function abrirCanal(opcoes: OpcoesDoCanal): Promise<Canal> {
     timeout: 5,
   }
   // O SessionStart não chega por hook HTTP. Com `args` não há shell, que muda de máquina para máquina.
+  // O prazo é maior porque ninguém repete este aviso: sem ele o card não sai de "iniciando".
   const porCurl = {
     type: 'command',
     command: CURL,
@@ -242,7 +243,7 @@ export async function abrirCanal(opcoes: OpcoesDoCanal): Promise<Canal> {
       '--disable', // ignora o .curlrc da pessoa; só vale como primeiro argumento
       '--silent',
       '--noproxy', '*',
-      '--max-time', '5',
+      '--max-time', '30',
       '--variable', '%CENTRAL_TOKEN',
       '--expand-header', 'Authorization: Bearer {{CENTRAL_TOKEN}}',
       '--header', 'Content-Type: application/json',
@@ -250,7 +251,7 @@ export async function abrirCanal(opcoes: OpcoesDoCanal): Promise<Canal> {
       '--output', 'NUL', // a saída de um SessionStart entraria no contexto da conversa
       `${url}/hook`,
     ],
-    timeout: 5,
+    timeout: 30,
   }
   const hooks = Object.fromEntries(
     eventoDeHookSchema.shape.hook_event_name.options.map((evento) => [

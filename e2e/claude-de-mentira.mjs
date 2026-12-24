@@ -1,5 +1,6 @@
 // Faz o papel do claude no E2E: mesmos argumentos, hooks, conversa em JSONL e ferramentas MCP.
 // Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
+// Com o arquivo "inicio-lento" na pasta de teste, o SessionStart demora.
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -73,7 +74,8 @@ async function responde(texto) {
 process.stdin.setRawMode?.(true)
 process.stdin.setEncoding('utf8')
 let linha = ''
-let fila = hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' }).then(() => console.log(`pronto ${sessao}`))
+const lento = existsSync(join(process.env.CENTRAL_TESTE, 'inicio-lento')) ? 25_000 : 0
+let fila = new Promise((r) => setTimeout(r, lento)).then(() => hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' })).then(() => console.log(`pronto ${sessao}`))
 process.stdin.on('data', (dados) => {
   if (dados === '\x1b') return interrompe()
   // eslint-disable-next-line no-control-regex
