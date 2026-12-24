@@ -1,0 +1,19 @@
+# central-de-chats
+
+App pessoal, só para Windows, com cards de chats do Claude Code ligados entre si. Plano: `docs/planos/app-de-chats.md`. Estado: `STATE.md`.
+
+## Comandos
+- `npm run check`: lint, tipos e testes. `npm run e2e`: build e ponta a ponta, na máquina, no fim de cada leva.
+
+## Mapa
+- `src/nucleo/`: contratos e regras puras. Não importa Node, Electron nem as outras pastas; o lint barra.
+- `src/dados/`: SQLite (`node:sqlite`). `src/claude/`: terminais, hooks, ferramentas MCP.
+- `src/principal/`: Electron e a orquestração. `src/preload/`: a ponte. `src/janela/`: React.
+
+## Regras
+- Código, nomes e textos em português; tipos dos commits em inglês (`feat: a fila de mensagens`).
+- Nenhum código do nodeterm (BUSL-1.1), nem copiado nem adaptado.
+- Os Claudes morrem com o app, de propósito. Toda subida é uma recuperação: o que importa está no SQLite antes de acontecer.
+- A ligação e a mensagem apontam para o id do card, nunca para a sessão do Claude.
+- Teste que já existe não muda sem permissão de uma pessoa.
+- Teste não abre o Claude de verdade nem toca em `%APPDATA%`, `~/.claude` ou processos que não criou.
