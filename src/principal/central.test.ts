@@ -121,3 +121,27 @@ it('fechar o app ou apagar o card durante a leitura das frases não quebra nada'
   expect(leituras).toHaveLength(2)
   expect(lerCard).not.toHaveBeenCalled()
 })
+
+it('a janela recebe cada pedaço uma vez, em ordem, ao abrir, fechar, reabrir e quando o Claude sai', async () => {
+  const id = criar(1, true)
+  await central.iniciar()
+  expect(await central.abrirTerminal(id, 80, 24)).toBe('')
+  const claude = abertos[0]!
+  for (const dados of ['a', 'b', 'c']) claude.emitir(dados)
+  expect(saidas).toEqual(['a'])
+  await vi.waitFor(() => expect(saidas).toEqual(['a', 'bc']))
+  await new Promise((pronto) => setTimeout(pronto, 60))
+
+  for (const dados of ['d', 'e']) claude.emitir(dados)
+  central.fecharTerminal(id)
+  claude.emitir('f')
+  expect(await central.abrirTerminal(id, 80, 24)).toBe('abcdef')
+  await new Promise((pronto) => setTimeout(pronto, 60))
+  expect(saidas).toEqual(['a', 'bc', 'd'])
+
+  for (const dados of ['g', 'h', 'adeus']) claude.emitir(dados)
+  claude.sair(0)
+  expect(saidas.join('')).toBe('abcdghadeus')
+  await new Promise((pronto) => setTimeout(pronto, 60))
+  expect(saidas.join('')).toBe('abcdghadeus')
+})
