@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { acharTranscricao, lerConversa, ultimaFrase } from './transcricao'
+import { acharTranscricao, fraseDe, lerConversa, ultimaFrase } from './transcricao'
 
 let pasta: string
 let arquivo: string
@@ -76,4 +76,10 @@ it('acha a transcrição pelo id e recusa id que viraria caminho', async () => {
   expect(await acharTranscricao(id, pasta)).toBe(caminho)
   expect(await acharTranscricao('..\\fora', pasta)).toBeNull()
   expect(await acharTranscricao(id, join(pasta, 'nada'))).toBeNull()
+})
+
+it('a linha de fechamento do kit não vira a frase do card', () => {
+  expect(fraseDe('O código é 7421.\n\nPróximo: /handoff → /clear → /gerente')).toBe('O código é 7421.')
+  expect(fraseDe('Feito.\n**Próximo: `/handoff` → `/clear`**')).toBe('Feito.')
+  expect(fraseDe('Próximo: abrir o PR')).toBe('Próximo: abrir o PR')
 })
