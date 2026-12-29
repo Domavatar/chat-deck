@@ -194,7 +194,7 @@ export class CentralDeChats {
 
   async criarCard(novo: NovoCard): Promise<string> {
     const info = await stat(novo.pasta).catch(() => null)
-    if (!info?.isDirectory()) throw new RecusaDoCanal('Essa pasta não existe.')
+    if (!info?.isDirectory()) throw new RecusaDoCanal('This folder doesn’t exist.')
     const card = this.o.banco.criarCard(novo)
     this.mudou()
     void this.acordar(card.id).catch(() => undefined)
@@ -229,7 +229,7 @@ export class CentralDeChats {
     const conversas = this.o.banco.conversasDe(id).filter((conversa) => !this.o.banco.conversaDeOutro(conversa, id))
     for (const conversa of conversas) {
       if (await abertaEmOutroClaude(this.o.pastaDoClaude, conversa)) {
-        throw new RecusaDoCanal(`A conversa de "${this.card(id).nome}" está aberta em outro programa. Feche lá e tente de novo.`)
+        throw new RecusaDoCanal(`The conversation of "${this.card(id).nome}" is open in another program. Close it there and try again.`)
       }
     }
     for (const conversa of conversas) await apagarConversa(conversa, this.o.pastaDoClaude)
@@ -253,7 +253,7 @@ export class CentralDeChats {
   async acordar(id: string): Promise<void> {
     const vivo = this.vivo(id)
     await vivo.fim
-    if (vivo.apagando) throw new RecusaDoCanal('Esse chat está sendo apagado.')
+    if (vivo.apagando) throw new RecusaDoCanal('This chat is being deleted.')
     if (vivo.terminal) return
     vivo.inicio ??= this.abrirClaude(id, vivo).finally(() => (vivo.inicio = null))
     return vivo.inicio
@@ -341,7 +341,7 @@ export class CentralDeChats {
 
   private card(id: string): Card {
     const card = this.o.banco.obterCard(id)
-    if (!card) throw new RecusaDoCanal('Esse chat não existe mais.')
+    if (!card) throw new RecusaDoCanal('This chat no longer exists.')
     return card
   }
 
@@ -395,7 +395,7 @@ export class CentralDeChats {
           await espera(500)
           continue
         }
-        throw new RecusaDoCanal('Essa conversa já está aberta em outro programa. Feche lá e tente de novo.')
+        throw new RecusaDoCanal('This conversation is already open in another program. Close it there and try again.')
       }
       let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude, card.transcricao)
       if (transcricao && !(await temConversa(transcricao))) {
@@ -434,7 +434,7 @@ export class CentralDeChats {
       const pararFim = terminal.aoEncerrar((codigo) => {
         this.soltaTerminal(id, vivo)
         vivo.atividade = codigo === 0 ? 'dormindo' : 'falhou'
-        if (codigo !== 0) vivo.frase = `O Claude fechou com erro (código ${codigo}).`
+        if (codigo !== 0) vivo.frase = `Claude closed with an error (code ${codigo}).`
         this.mudou()
       })
       vivo.parar = () => {
@@ -444,7 +444,7 @@ export class CentralDeChats {
       }
     } catch (erro) {
       vivo.atividade = 'falhou'
-      vivo.frase = erro instanceof RecusaDoCanal ? erro.message : 'Não foi possível abrir o Claude nessa pasta.'
+      vivo.frase = erro instanceof RecusaDoCanal ? erro.message : 'Couldn’t open Claude in this folder.'
       this.mudou()
       throw erro
     }
@@ -482,7 +482,7 @@ export class CentralDeChats {
     if (!entrega || !this.o.banco.devolverMensagem(entrega.id)) return
     vivo.atividade = 'precisa_de_voce'
     vivo.avisoDoApp = true
-    vivo.frase = 'Uma mensagem de outro chat não entrou. Envie algo aqui e ela é tentada de novo.'
+    vivo.frase = 'A message from another chat didn’t get in. Send something here to try it again.'
     this.chama(this.card(id))
   }
 
@@ -733,7 +733,7 @@ export class CentralDeChats {
       if (vivo.atividade === 'iniciando' && vivo.terminal && agora - vivo.iniciadoEm > ESPERA_INICIO_MS) {
         vivo.atividade = 'precisa_de_voce'
         vivo.avisoDoApp = true
-        vivo.frase = 'O Claude espera uma resposta para começar. Abra o terminal.'
+        vivo.frase = 'Claude is waiting for an answer before it starts. Open the terminal.'
         this.chama(card)
         this.mudou()
       }

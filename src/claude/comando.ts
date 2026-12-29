@@ -28,7 +28,7 @@ export function acharClaude(env: NodeJS.ProcessEnv = process.env): string {
     .map((pasta) => join(pasta, 'claude.exe'))
     .find((caminho) => statSync(caminho, { throwIfNoEntry: false })?.isFile())
   if (!achado) {
-    throw new Error('Não encontrei o claude.exe. Instale o Claude Code pelo instalador para Windows e abra o app de novo.')
+    throw new Error('Couldn’t find claude.exe. Install Claude Code with the Windows installer and open the app again.')
   }
   return achado
 }
