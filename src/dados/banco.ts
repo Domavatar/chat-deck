@@ -206,6 +206,10 @@ export function abrirBanco(caminho: string) {
         return { ...pendente, estado: 'entregando' as const, tentativas: pendente.tentativas + 1 }
       })
     },
+    mensagemPara(id: string, destino: string): Mensagem | null {
+      const linha = db.prepare(`${MENSAGENS} WHERE id = ? AND destino = ?`).get(id, destino)
+      return linha ? { ...(linha as unknown as Mensagem) } : null
+    },
     /** Com `destino`, só vale para mensagem daquele card: quem envia conhece o id e poderia citá-lo em outro. */
     confirmarMensagem(id: string, destino: string | null = null) {
       db.prepare("UPDATE mensagens SET estado = 'entregue' WHERE id = ?1 AND (?2 IS NULL OR destino = ?2)").run(id, destino)

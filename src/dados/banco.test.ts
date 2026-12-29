@@ -168,3 +168,10 @@ it('a conversa de antes do /clear continua sendo daquele card', () => {
   banco.registrarSessao(a, 's2', null)
   expect([banco.conversaDeOutro('s1', b), banco.conversaDeOutro('s1', a), banco.conversaDeOutro('s3', b)]).toEqual([true, false, false])
 })
+
+it('o texto da mensagem só sai para o card de destino', () => {
+  const [a, b] = par()
+  const { id } = banco.guardarMensagem(a, b, 'segredo')
+  expect(banco.mensagemPara(id, b)?.texto).toBe('segredo')
+  expect(banco.mensagemPara(id, a)).toBeNull()
+})

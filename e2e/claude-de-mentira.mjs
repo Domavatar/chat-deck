@@ -40,10 +40,16 @@ const cabecalhos = (h) => Object.fromEntries(Object.entries(h.headers ?? {}).map
 
 async function hook(nome, dados = {}) {
   const corpo = JSON.stringify({ hook_event_name: nome, session_id: sessao, transcript_path: arquivo(), cwd: process.cwd(), ...dados })
+  let contexto = ''
   for (const h of (hooks[nome] ?? []).flatMap((g) => g.hooks)) {
-    if (h.type === 'http') await fetch(h.url, { method: 'POST', headers: { 'content-type': 'application/json', ...cabecalhos(h) }, body: corpo }).catch(() => undefined)
-    else spawnSync(h.command, h.args ?? [], { input: corpo })
+    if (h.type === 'http') {
+      const lida = await fetch(h.url, { method: 'POST', headers: { 'content-type': 'application/json', ...cabecalhos(h) }, body: corpo })
+        .then((r) => r.json())
+        .catch(() => undefined)
+      contexto += lida?.hookSpecificOutput?.additionalContext ?? ''
+    } else spawnSync(h.command, h.args ?? [], { input: corpo })
   }
+  return contexto
 }
 const grava = (type, texto) =>
   appendFileSync(arquivo(), JSON.stringify({ type, sessionId: sessao, cwd: process.cwd(), message: { role: type, content: [{ type: 'text', text: texto }] } }) + '\n')
@@ -59,7 +65,7 @@ let interrompe = () => undefined
 let aprova = null
 async function responde(texto) {
   situacao('busy')
-  if (!surdo) await hook('UserPromptSubmit', { prompt: texto })
+  const contexto = surdo ? '' : await hook('UserPromptSubmit', { prompt: texto })
   surdo = texto === 'perde o aviso'
   grava('user', texto)
   const demora = /^demora (\d+)/.exec(texto)
@@ -84,7 +90,7 @@ async function responde(texto) {
     await hook('PostToolUse', { tool_name: 'Bash' })
   }
   const usa = /^usa enviar (\S+) (.+)$/.exec(texto)
-  let resposta = `ouvi: ${texto.trim().split(/[\r\n]/).at(-1)}`
+  let resposta = `ouvi: ${(contexto || texto).trim().split(/[\r\n]/).at(-1)}`
   if (texto.startsWith('link ')) resposta = `\x1b]8;;${texto.slice(5)}\x1b\\abre-aqui\x1b]8;;\x1b\\`
   if (texto === 'tamanho') resposta = `${process.stdout.columns}x${process.stdout.rows}`
   if (usa) resposta = JSON.stringify((await chama('tools/call', { name: 'enviar', arguments: { chat: usa[1], texto: usa[2] } })).result)

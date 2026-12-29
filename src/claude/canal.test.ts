@@ -237,7 +237,7 @@ it('criar e ligar só passam com a permissão, que vale por card e na hora', asy
     liberados.add(B)
     for (const recusa of [await usar(deA, 'criar', { nome: 'x' }), await usar(deA, 'ligar', { chat: 'Quadro' })]) {
       expect(recusa.isError).toBe(true)
-      expect(recusa.content[0].text).toContain('Pode criar e ligar chats')
+      expect(recusa.content[0].text).toContain('Pode criar, ligar e fechar chats')
     }
     expect((await usar(deA, 'listar')).content[0].text).not.toContain('Quadro')
     expect(criar).not.toHaveBeenCalled()
@@ -266,4 +266,43 @@ it('o guia manda testar no Docker e limpar só o que o chat criou', async () => 
   expect(instructions).toContain('não crie venv')
   expect(instructions).toContain('Não apague o que não criou')
   expect(Buffer.byteLength(instructions)).toBeLessThanOrEqual(2048)
+})
+
+it('o texto que o app devolve no envio vai ao Claude pela resposta do hook', async () => {
+  const token = canal.registrar(A)
+  expect(await (await postar('/hook', token, evento)).json()).toEqual({})
+  aoEvento.mockReturnValueOnce('texto da mensagem')
+  expect(await (await postar('/hook', token, { ...evento, hook_event_name: 'UserPromptSubmit' })).json()).toEqual({
+    hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'texto da mensagem' },
+  })
+})
+
+it('fechar só alcança chat ligado, e só com a permissão', async () => {
+  const outra = await mkdtemp(join(tmpdir(), 'canal-'))
+  const liberados = new Set<string>()
+  const fechar = vi.fn(async () => 'Fechado.')
+  const nunca = async () => ''
+  const antigo = canal
+  canal = await abrirCanal({
+    pastaDeArquivos: outra,
+    aoEvento,
+    listar: (id) => ligados[id] ?? [],
+    ler,
+    enviar,
+    equipe: { permitida: (id) => liberados.has(id), naoLigados: () => [{ id: 'id-quadro', nome: 'Quadro', atividade: 'parado' }], criar: nunca, ligar: nunca, fechar },
+  })
+  try {
+    const token = canal.registrar(B)
+    const ligado = ligados[B]![0]!
+    expect((await usar(token, 'fechar', { chat: ligado.nome })).isError).toBe(true)
+    liberados.add(B)
+    expect((await usar(token, 'fechar', { chat: 'Quadro' })).isError).toBe(true)
+    expect(fechar).not.toHaveBeenCalled()
+    expect((await usar(token, 'fechar', { chat: ligado.nome })).content[0].text).toBe('Fechado.')
+    expect(fechar).toHaveBeenCalledExactlyOnceWith(B, ligado.id)
+  } finally {
+    await canal.fechar()
+    canal = antigo
+    await rm(outra, { recursive: true, force: true })
+  }
 })

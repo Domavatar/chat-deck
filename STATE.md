@@ -13,25 +13,32 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Guia de uso para o Claude: vai no `instructions` do servidor MCP (`GUIA` em `src/claude/canal.ts`), até 2 KB, e vale em qualquer pasta. Provado com o Claude real.
 - Abas por projeto na janela: "Todos" e uma por pasta. Cada aba lembra os próprios terminais e, sem nenhum, abre um chat dela (`quemAbrir`). Fechar e renomear ficam em `config.abas`.
 - Primeiro uso em 29/12/2026: app instalado, 29 chats importados. Correções: "Precisa de você" sai em até 2 s pela leitura de `status`, tamanho do terminal, modo automático como padrão.
-- Permissão "Pode criar e ligar chats", por card e desligada de início: libera as ferramentas `criar` e `ligar`, só na pasta do card, com o modo dele e até 8 chats criados. Recusas em `src/claude/canal.ts`, limites em `criarPara` e `ligarPara` (`src/principal/central.ts`).
+- Permissão "Pode criar, ligar e fechar chats", por card e desligada de início: libera as ferramentas `criar` e `ligar`, só na pasta do card, com o modo dele e até 8 chats criados. Recusas em `src/claude/canal.ts`, limites em `criarPara` e `ligarPara` (`src/principal/central.ts`).
+- A mesma permissão libera `fechar`: pausa um chat ligado da mesma pasta, e recusa se ele trabalha, espera a pessoa, tem mensagem na fila ou texto digitado (`fecharPara`).
 - Uso do plano na barra lateral (`src/claude/uso.ts`): roda `claude -p /usage`, sem gastar tokens, ao abrir a janela e a cada 5 minutos com ela aberta. O formato do texto não é documentado; se mudar, o medidor some.
 - "Ligar a..." lista só os chats da mesma pasta; arrastar um card sobre o outro liga pastas diferentes.
-- Bolas na aba: verde piscando com chat rodando, azul com chat que terminou fora da tela (`terminou`, só na memória do app; some ao abrir o chat).
+- Bolas na aba de cada projeto (em "Todos" não): verde piscando com chat rodando, azul com chat que terminou fora da tela (`terminou`, só na memória do app; some ao abrir o chat).
+- A lista de ligados do card recolhe; com mais de 3 já começa recolhida, e a escolha fica no `localStorage` da janela.
+- Em "Todos" cada projeto recolhe (e há recolher todos). O "+" da barra de abas escolhe a pasta e cria o projeto com o primeiro chat; pasta que já tem chat só abre a aba.
+- Mensagem entre chats não aparece mais na tela: o terminal recebe só `[Mensagem <id> do chat "X"]`, e o texto vai na resposta do hook `UserPromptSubmit` (`additionalContext`). Provado com o Claude real em 29/12/2026, até com texto de 15 mil caracteres e depois de retomar. A mensagem só conta como entregue quando o hook chega.
 - Link do terminal abre no navegador (só http e https); o endereço aparece ao passar o mouse.
 - Atualização pela tela: `npm run instalador` entrega o instalador em `%APPDATA%\central-de-chats\atualizacao`, o app vê em até 30 s e mostra o botão. Só avisa se a versão do `package.json` subiu: subir a cada entrega.
 - O guia também manda testar no Docker, sem venv, e limpar só o que o chat criou.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Piloto em curso com o app instalado. Instalar a versão 0.2.0 (fecha o app e os chats, que voltam sozinhos) e seguir usando. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
+Versão 0.3.0 entregue pelo botão de atualizar em 29/12/2026, no PR de `feat/recolher-ligados`: conferir se o botão instala e se os chats voltam. Novos feedbacks se acumulam até a pessoa avisar que é hora de lançar. O chat "Desempenho da Central" pesquisa e mede (fase 1, sem mudar código) e grava em `docs/planos/desempenho.md`; as fatias dependem de confirmação.
+
+Piloto em curso com a versão 0.2.0, instalada em 29/12/2026 às 11:29. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
+- Com a CPU em 100%, o `taskkill` leva 2 s sozinho e já passou de 20 s na disputa. O `encerrar` espera 9 s (eram 5) e segue; o teste da árvore ainda pode falhar com a máquina cheia. Trocar o método está com o chat de desempenho.
 - O nodeterm é BUSL-1.1: não copiar nem adaptar código dele.
 - Claude aberto de dentro do Git Bash não acha o Git Bash, e os hooks com sintaxe de sh bloqueiam as ferramentas. Abrir pelo ambiente do Windows.
 - `SessionStart` não chega por hook HTTP; usar hook de comando.
 - O `kill()` do node-pty deu erro de console no Electron; usar `taskkill /T`.
 - O Electron 45 baixa o binário na primeira execução. Rodar `npx install-electron` antes do E2E, senão os testes disputam o download.
-- Com a CPU em 100%, o Windows leva dezenas de segundos para soltar um Electron que já saiu. Acontece até com um app vazio.
+- Com a CPU em 100%, o Windows leva dezenas de segundos para soltar um Electron que já saiu. Acontece até com um app vazio. Em 29/12/2026 o app saía em 0,6 s e o processo ficava de 14 s a mais de um minuto, mesmo encerrado à força; por isso o E2E do botão de atualizar, que espera 30 s, falhou 3 de 4 vezes.
 - Briefing passado pelo nodeterm com `--prompt-file` no Windows chega cortado na primeira aspa dupla. Não usar aspas duplas nele.
 - O `status` da sessão vai a `waiting` com uma pergunta na tela, mas fica em `busy` por alguns segundos antes; só vale como respondida depois de o app ter visto `waiting`.
 - A thread do node-pty que lê a saída pode falhar com `EPIPE` ao fechar; sem ouvinte, o erro sobe ao processo principal. Pode explicar os fechamentos de 24/12, sem prova.

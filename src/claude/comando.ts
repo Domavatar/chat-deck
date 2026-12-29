@@ -3,7 +3,7 @@ import { isAbsolute, join } from 'node:path'
 import type { Card } from '../nucleo/contratos'
 
 const FERRAMENTAS = ['mcp__central__listar', 'mcp__central__ler', 'mcp__central__enviar']
-const FERRAMENTAS_DA_EQUIPE = ['mcp__central__criar', 'mcp__central__ligar']
+const FERRAMENTAS_DA_EQUIPE = ['mcp__central__criar', 'mcp__central__ligar', 'mcp__central__fechar']
 
 /** Marcas de outra sessão do Claude, do nodeterm e do Electron. As demais CLAUDE_CODE_* são configuração da pessoa. */
 const FORA_DO_AMBIENTE = new Set([
