@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import type { Card, Config, Ligacao, Mensagem, MudancaDeCard, NovoCard } from '../nucleo/contratos'
 
@@ -43,6 +44,12 @@ const MIGRACOES = [
   );
   CREATE TABLE config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
   `,
+  // O automático virou o padrão a pedido da pessoa, e vale também para os chats que ela já tinha.
+  "UPDATE cards SET modo_permissao = 'auto' WHERE modo_permissao = 'default'",
+  `
+  ALTER TABLE cards ADD COLUMN pode_criar_chats INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cards ADD COLUMN criado_por TEXT REFERENCES cards(id) ON DELETE SET NULL;
+  `,
 ]
 
 const COLUNAS_MUDAVEIS: Record<keyof MudancaDeCard, string> = {
@@ -51,12 +58,13 @@ const COLUNAS_MUDAVEIS: Record<keyof MudancaDeCard, string> = {
   modoPermissao: 'modo_permissao',
   pausado: 'pausado',
   sempreAcordado: 'sempre_acordado',
+  podeCriarChats: 'pode_criar_chats',
   ordem: 'ordem',
 }
 
 const CARDS = `
   SELECT c.id, c.nome, c.pasta, c.modelo, c.modo_permissao AS modoPermissao, c.pausado,
-    c.sempre_acordado AS sempreAcordado, c.ordem, c.sessao_id AS sessaoId, s.transcricao, c.em_turno AS emTurno
+    c.sempre_acordado AS sempreAcordado, c.pode_criar_chats AS podeCriarChats, c.ordem, c.sessao_id AS sessaoId, s.transcricao, c.em_turno AS emTurno
   FROM cards c LEFT JOIN sessoes s ON s.card_id = c.id AND s.sessao_id = c.sessao_id`
 
 const MENSAGENS = 'SELECT id, origem, destino, texto, estado, tentativas, criada_em AS criadaEm FROM mensagens'
@@ -66,6 +74,7 @@ function paraCard(linha: Record<string, unknown>): Card {
     ...(linha as unknown as Card),
     pausado: linha.pausado === 1,
     sempreAcordado: linha.sempreAcordado === 1,
+    podeCriarChats: linha.podeCriarChats === 1,
     emTurno: linha.emTurno === 1,
   }
 }
@@ -89,6 +98,11 @@ export function abrirBanco(caminho: string) {
   }
 
   const { user_version: versao } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  if (versao > 0 && versao < MIGRACOES.length) {
+    const copia = `${caminho}.v${versao}.bak`
+    rmSync(copia, { force: true })
+    db.prepare('VACUUM INTO ?').run(copia)
+  }
   for (let i = versao; i < MIGRACOES.length; i++) {
     emTransacao(() => db.exec(`${MIGRACOES[i]}; PRAGMA user_version = ${i + 1}`))
   }
@@ -110,16 +124,23 @@ export function abrirBanco(caminho: string) {
       return db.prepare(`${CARDS} ORDER BY c.ordem, c.rowid`).all().map(paraCard)
     },
     obterCard,
-    criarCard(novo: NovoCard): Card {
+    criarCard(novo: NovoCard, criadoPor: string | null = null): Card {
       const id = randomUUID()
       emTransacao(() => {
         db.prepare(
-          `INSERT INTO cards (id, nome, pasta, modelo, modo_permissao, sessao_id, ordem)
-           VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(ordem) + 1, 0) FROM cards))`,
-        ).run(id, novo.nome, novo.pasta, novo.modelo, novo.modoPermissao, novo.sessaoId)
+          `INSERT INTO cards (id, nome, pasta, modelo, modo_permissao, sessao_id, criado_por, ordem)
+           VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(ordem) + 1, 0) FROM cards))`,
+        ).run(id, novo.nome, novo.pasta, novo.modelo, novo.modoPermissao, novo.sessaoId, criadoPor)
         if (novo.sessaoId) registrarNoHistorico(id, novo.sessaoId, null)
       })
       return obterCard(id)!
+    },
+    /** Conta também as conversas de antes de um /clear. */
+    conversaDeOutro(sessaoId: string, id: string): boolean {
+      return db.prepare('SELECT 1 FROM sessoes WHERE sessao_id = ? AND card_id <> ?').get(sessaoId, id) !== undefined
+    },
+    quantosCriou(id: string): number {
+      return (db.prepare('SELECT COUNT(*) AS total FROM cards WHERE criado_por = ?').get(id) as { total: number }).total
     },
     mudarCard(id: string, mudanca: MudancaDeCard) {
       const campos = (Object.keys(COLUNAS_MUDAVEIS) as (keyof MudancaDeCard)[]).filter((campo) => mudanca[campo] !== undefined)
@@ -212,7 +233,7 @@ export function abrirBanco(caminho: string) {
       db.exec("UPDATE mensagens SET estado = 'pendente' WHERE estado = 'entregando'")
     },
 
-    lerConfig(): Required<Config> {
+    lerConfig(): Config & Required<Omit<Config, 'abas'>> {
       const gravada = db
         .prepare('SELECT chave, valor FROM config')
         .all()

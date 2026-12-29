@@ -117,25 +117,79 @@ button.perigo {
   border-bottom: 1px solid var(--borda);
 }
 
-.abas button {
+.bola {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-radius: 50%;
+}
+
+.bola.rodando {
+  background: #22a559;
+  animation: piscar 1.2s ease-in-out infinite;
+}
+
+.bola.terminou {
+  background: #2f7df6;
+}
+
+@keyframes piscar {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.uso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 8px 2px;
+}
+
+.uso small {
+  display: block;
+  color: var(--fraco);
+}
+
+.uso meter {
+  width: 100%;
+  height: 10px;
+}
+
+.aba {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: var(--fraco);
+}
+
+.abas button {
+  border: 0;
+  padding: 3px 6px;
+  background: none;
+}
+
+.abas .nome-da-aba {
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 5px 12px;
-  border-color: transparent;
-  border-width: 1px 1px 3px;
-  border-radius: 6px 6px 0 0;
-  background: none;
-  color: var(--fraco);
+  padding: 6px 6px 5px 10px;
+}
+
+.aba button:hover {
+  color: var(--texto);
 }
 
 .abas button:focus-visible {
   outline-offset: -2px;
 }
 
-.abas [aria-pressed='true'] {
+.aba.ativa {
   background: var(--painel);
   border-bottom-color: var(--destaque);
   color: var(--texto);
@@ -192,6 +246,12 @@ nav h2 {
   font-size: 12px;
   color: var(--fraco);
   overflow-wrap: anywhere;
+}
+
+nav h2 button {
+  margin-left: 6px;
+  padding: 0 6px;
+  font-weight: 400;
 }
 
 /* Dentro de uma aba não há título, e o contorno do card focado encostaria no topo. */
@@ -443,11 +503,12 @@ main {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 4px 0 0 6px;
 }
 
+/* A folga fica aqui: o ajuste de tamanho desconta a do .xterm, e a da caixa em volta cortaria a última linha. */
 .tela .xterm {
   height: 100%;
+  padding: 4px 0 0 6px;
 }
 
 /* O xterm 6 desenha a própria barra de rolagem; a nativa sobra no rodapé, em preto. */
@@ -523,10 +584,6 @@ dialog .marcar {
   width: 100%;
   margin-bottom: 4px;
   text-align: left;
-}
-
-.escolhas small {
-  color: var(--fraco);
 }
 
 @media (prefers-reduced-motion: reduce) {

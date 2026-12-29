@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import type { Socket } from 'node:net'
 import { statSync } from 'node:fs'
 import { setTimeout as esperar } from 'node:timers/promises'
+import type { Worker } from 'node:worker_threads'
 import { spawn } from 'node-pty'
 
 const TETO_DO_HISTORICO = 512 * 1024
@@ -40,7 +41,7 @@ interface AgenteDoPty {
   inSocket: Socket
   _pty: number
   _ptyNative: { kill(id: number, usaDll: boolean): void }
-  _conoutSocketWorker: { dispose(): void }
+  _conoutSocketWorker: { _worker: Worker; dispose(): void }
 }
 
 /** O node-pty não cita o argumento que já começa e termina com aspas, e o texto dele viraria opções. */
@@ -95,6 +96,8 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
 
   // Sem ouvinte, escrever em um terminal que acabou de cair derrubaria o app.
   agente.inSocket.on('error', () => {})
+  // O mesmo para a thread que lê a saída: ela falha com EPIPE se ainda havia texto na hora de fechar.
+  agente._conoutSocketWorker._worker.on('error', () => {})
 
   pty.onData((dados) => {
     saida += dados

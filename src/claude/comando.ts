@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'node:path'
 import type { Card } from '../nucleo/contratos'
 
 const FERRAMENTAS = ['mcp__central__listar', 'mcp__central__ler', 'mcp__central__enviar']
+const FERRAMENTAS_DA_EQUIPE = ['mcp__central__criar', 'mcp__central__ligar']
 
 /** Marcas de outra sessão do Claude, do nodeterm e do Electron. As demais CLAUDE_CODE_* são configuração da pessoa. */
 const FORA_DO_AMBIENTE = new Set([
@@ -52,7 +53,8 @@ export function argumentosDoClaude(pedido: PedidoDeArgumentos): string[] {
     `--permission-mode=${card.modoPermissao}`,
     `--settings=${arquivoDeConfiguracao}`,
     `--mcp-config=${arquivoMcp}`,
-    `--allowedTools=${FERRAMENTAS.join(',')}`,
+    // A pessoa já autorizou no card; sem isto o terminal perguntaria de novo a cada uso.
+    `--allowedTools=${[...FERRAMENTAS, ...(card.podeCriarChats ? FERRAMENTAS_DA_EQUIPE : [])].join(',')}`,
   ]
   // O espaço impede que '-x' seja lido como opção e que uma palavra só, como 'mcp' ou 'update', seja lida como subcomando.
   if (mensagem) argumentos.push(/^(-|[a-z-]+$)/i.test(mensagem) ? ` ${mensagem}` : mensagem)

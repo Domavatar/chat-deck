@@ -64,9 +64,14 @@ function processoVivo(pid: number): boolean {
   }
 }
 
+/** `busy`, `idle` ou `waiting` (pergunta na tela), medidos no Claude 2.1.358. Não é documentado e pode faltar. */
+export async function statusDaSessao(pastaDoClaude: string, pid: number): Promise<string | undefined> {
+  return sessaoSchema.safeParse(await lerJson(join(pastaDoClaude, 'sessions', `${pid}.json`))).data?.status
+}
+
 /** O Claude não avisa quando a pessoa interrompe com Esc; o arquivo da sessão dele diz se ainda trabalha. */
 export async function sessaoOciosa(pastaDoClaude: string, pid: number): Promise<boolean> {
-  return sessaoSchema.safeParse(await lerJson(join(pastaDoClaude, 'sessions', `${pid}.json`))).data?.status === 'idle'
+  return (await statusDaSessao(pastaDoClaude, pid)) === 'idle'
 }
 
 async function sessoesVivas(pastaDoClaude: string) {

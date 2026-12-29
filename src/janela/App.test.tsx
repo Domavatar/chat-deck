@@ -134,7 +134,7 @@ it('cria um chat e abre o terminal dele', async () => {
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'loja' } })
   await clicar('Escolher pasta')
   await clicar('Criar')
-  expect(central.criarCard).toHaveBeenCalledWith({ nome: 'loja', pasta: 'C:\\projetos\\loja', modelo: null, modoPermissao: 'default', sessaoId: null })
+  expect(central.criarCard).toHaveBeenCalledWith({ nome: 'loja', pasta: 'C:\\projetos\\loja', modelo: null, modoPermissao: 'auto', sessaoId: null })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -226,4 +226,121 @@ it('a aba avisa quem precisa de você, e o chat novo nasce na pasta dela', async
   await clicar('blog, 1 chat precisa de você')
   await clicar('Novo chat')
   expect(screen.getByDisplayValue('C:\\projetos\\blog')).toBeTruthy()
+})
+
+/** Como o principal: guarda a configuração e avisa a janela. */
+function centralQueGuarda(cards: CardNaTela[]) {
+  const { central } = centralDeMentira(cards)
+  let estado: EstadoDaTela = { cards, iniciaComWindows: false, minutosParaDormir: 30 }
+  let avisar: (e: EstadoDaTela) => void = () => {}
+  return {
+    ...central,
+    estado: async () => estado,
+    aoMudar: (ouvinte: typeof avisar) => {
+      avisar = ouvinte
+      return () => {}
+    },
+    configurar: async (config: Partial<EstadoDaTela>) => avisar((estado = { ...estado, ...config })),
+  } satisfies Central
+}
+const abas = () => within(screen.getByRole('group', { name: 'Projetos' }))
+
+it('fechar a aba guarda os chats em Todos, de onde ela pode voltar', async () => {
+  render(<App central={centralQueGuarda(deDoisProjetos())} />)
+  await clicar('loja')
+  await clicar('Fechar a aba loja')
+  expect(abas().queryByRole('button', { name: 'loja' })).toBeNull()
+  expect([temCard('1'), temCard('2')]).toEqual([true, true])
+  await clicar('Abrir a aba loja')
+  expect(abas().getByRole('button', { name: 'loja' })).toBeTruthy()
+})
+
+it('renomeia a aba, e o nome continua depois de fechar e abrir', async () => {
+  render(<App central={centralQueGuarda(deDoisProjetos())} />)
+  await clicar('loja')
+  await clicar('Renomear a aba loja')
+  fireEvent.change(screen.getByLabelText('Nome novo'), { target: { value: 'Site da loja' } })
+  await act(async () => void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Renomear' })))
+  expect(abas().getByRole('button', { name: 'Site da loja' }).getAttribute('aria-pressed')).toBe('true')
+  await clicar('Fechar a aba Site da loja')
+  await clicar('Abrir a aba Site da loja')
+  expect(abas().getByRole('button', { name: 'Site da loja' })).toBeTruthy()
+})
+
+it('o botão Mais vira Menos com o menu aberto', async () => {
+  render(<App central={centralDeMentira([card('1', 'api')]).central} />)
+  const botao = await screen.findByText('Mais')
+  const menu = botao.closest('details')!
+  menu.open = true
+  fireEvent(menu, new Event('toggle'))
+  expect(botao.textContent).toBe('Menos')
+  menu.open = false
+  fireEvent(menu, new Event('toggle'))
+  expect(botao.textContent).toBe('Mais')
+})
+
+it('troca o modo de permissão pelo card', async () => {
+  const { central } = centralDeMentira([card('1', 'api')])
+  render(<App central={central} />)
+  const modo = await screen.findByLabelText('Modo de permissão de api')
+  await act(async () => void fireEvent.change(modo, { target: { value: 'plan' } }))
+  expect(central.mudarCard).toHaveBeenCalledWith('1', { modoPermissao: 'plan' })
+})
+
+it('abrir a aba já abre um chat dela', async () => {
+  const { central } = centralDeMentira(deDoisProjetos())
+  render(<App central={central} />)
+  await clicar('blog')
+  expect(screen.getByRole('region', { name: 'Terminal de site' })).toBeTruthy()
+  expect(central.abrirTerminal).toHaveBeenCalledExactlyOnceWith('2', 80, 24)
+})
+
+it('a pessoa dá a permissão de criar chats pelo card', async () => {
+  const { central } = centralDeMentira([card('1', 'api')])
+  render(<App central={central} />)
+  await clicar('Pode criar e ligar chats')
+  expect(central.mudarCard).toHaveBeenCalledWith('1', { podeCriarChats: true })
+})
+
+it('ligar só oferece os chats da mesma pasta', async () => {
+  const da = (id: string, nome: string, pasta: string) => ({ ...card(id, nome), pasta })
+  const { central } = centralDeMentira([da('1', 'api', 'C:\\a\\loja'), da('2', 'tela', 'c:/A/loja/'), da('3', 'outra', 'C:\\b\\loja')])
+  render(<App central={central} />)
+  await screen.findByRole('button', { name: 'api' })
+  await act(async () => void fireEvent.click(screen.getAllByRole('button', { name: 'Ligar a...' })[0]!))
+  const opcoes = within(within(screen.getByRole('dialog')).getByRole('list')).getAllByRole('button')
+  expect(opcoes.map((b) => b.textContent)).toEqual(['tela'])
+})
+
+it('mostra o uso do Claude quando há leitura, e nada quando não há', async () => {
+  const { central } = centralDeMentira([card('1', 'api')])
+  render(<App central={central} />)
+  await screen.findByRole('button', { name: 'api' })
+  expect(screen.queryByRole('region', { name: 'Uso do Claude' })).toBeNull()
+  const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
+  const uso = { sessao: { porcento: 24, renovaEm: null }, semana: { porcento: 5, renovaEm: null }, lidoEm: 0 }
+  act(() => avisar({ cards: [card('1', 'api')], uso, iniciaComWindows: false, minutosParaDormir: 30 }))
+  expect(screen.getByRole('region', { name: 'Uso do Claude' }).textContent).toContain('24%')
+  expect(screen.getByRole<HTMLMeterElement>('meter', { name: 'Semana' }).value).toBe(5)
+})
+
+it('fechar a aba não acorda um chat pausado que estava aberto em Todos', async () => {
+  const cards = deDoisProjetos()
+  const { central } = centralDeMentira(cards)
+  render(<App central={central} />)
+  await clicar('api')
+  await clicar('loja')
+  const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
+  act(() => avisar({ cards: [{ ...cards[0]!, atividade: 'pausado', pausado: true }, cards[1]!], iniciaComWindows: false, minutosParaDormir: 30 }))
+  central.abrirTerminal.mockClear()
+  await clicar('Fechar a aba loja')
+  expect(central.abrirTerminal).not.toHaveBeenCalled()
+})
+
+it('a aba mostra que há chat rodando e que há chat terminado', async () => {
+  const [api, site] = deDoisProjetos()
+  const { central } = centralDeMentira([{ ...api!, atividade: 'trabalhando' }, { ...site!, terminou: true }])
+  render(<App central={central} />)
+  expect((await screen.findByRole('button', { name: 'loja, 1 chat rodando' })).querySelector('.rodando')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'blog, 1 chat terminou' }).querySelector('.terminou')).toBeTruthy()
 })

@@ -55,7 +55,7 @@ it('traz os chats das duas formas de projeto e pula o que for estranho', async (
     'node-terminal',
     'workspace.json',
   )
-  const comum = { modelo: null, modoPermissao: 'default' }
+  const comum = { modelo: null, modoPermissao: 'auto' }
   expect(await lerChatsDoNodeterm(raiz)).toEqual([
     { ...comum, nome: 'Chat 1', pasta: 'C:\\outra', sessaoId: id(1) },
     { ...comum, nome: 'n'.repeat(80), pasta: projeto, sessaoId: id(2) },

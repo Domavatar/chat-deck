@@ -35,6 +35,8 @@ const estado = (): Promise<EstadoDaTela> => tela.evaluate(() => window.central.e
 const card = async (nome: string) => (await estado()).cards.find((c) => c.nome === nome)!
 const cria = (nome: string) =>
   tela.evaluate(([n, p]) => window.central.criarCard({ nome: n!, pasta: p!, modelo: null, modoPermissao: 'default', sessaoId: null }), [nome, pasta])
+/** O chat que outro cria aparece depois; os outros auxiliares contam que ele já exista. */
+const nasce = (nome: string) => expect.poll(() => card(nome), { timeout: 60_000 }).toBeTruthy()
 const digita = (id: string, texto: string) => tela.evaluate(([i, t]) => window.central.escrever(i!, `${t}\r`), [id, texto])
 const chega = (nome: string, atividade: string) => expect.poll(async () => (await card(nome)).atividade, { timeout: 60_000 }).toBe(atividade)
 const frase = (nome: string) => expect.poll(async () => (await card(nome)).ultimaFrase, { timeout: 90_000 })
@@ -170,6 +172,119 @@ test('depois de um Esc o card não fica preso em trabalhando, e a mensagem esper
   expect((await card('Beta')).mensagensEsperando).toBe(1)
   await digita(b, 'pode vir')
   await frase('Beta').toContain('sem-atropelar')
+})
+
+test('respondida a pergunta, o card para de chamar antes de a ferramenta terminar', async () => {
+  const [, b] = await par()
+  await digita(b, 'pergunta 60000')
+  await chega('Beta', 'precisa_de_voce')
+  await tela.waitForTimeout(8_000)
+  expect((await card('Beta')).atividade).toBe('precisa_de_voce')
+  await tela.evaluate((id) => window.central.escrever(id, 's'), b)
+  await expect.poll(async () => (await card('Beta')).atividade, { timeout: 20_000 }).toBe('trabalhando')
+})
+
+test('a área que muda enquanto o chat abre é a que vale', async () => {
+  const [, b] = await par()
+  await digita(b, 'oi')
+  await frase('Beta').toBe('ouvi: oi')
+  await tela.evaluate((id) => window.central.dormir(id), b)
+  await chega('Beta', 'dormindo')
+  await tela.evaluate((id) => {
+    const abrindo = window.central.abrirTerminal(id, 100, 30)
+    window.central.redimensionar(id, 61, 21)
+    return abrindo
+  }, b)
+  await chega('Beta', 'parado')
+  await digita(b, 'tamanho')
+  await frase('Beta').toBe('61x21')
+})
+
+test('com a permissão, um chat cria outro que trabalha, e não passa a permissão adiante', async () => {
+  const a = await cria('Alfa')
+  await chega('Alfa', 'parado')
+  await digita(a, 'chama criar {"nome":"Cedo"}')
+  await frase('Alfa').toContain('Pode criar e ligar chats')
+  await tela.evaluate((id) => window.central.mudarCard(id, { podeCriarChats: true }), a)
+  await digita(a, 'chama criar {"nome":"Gama","mensagem":"primeiro-pedido"}')
+  await nasce('Gama')
+  await frase('Gama').toContain('primeiro-pedido')
+  const gama = await card('Gama')
+  expect(gama).toMatchObject({ ligadoA: [a], modoPermissao: 'default', podeCriarChats: false, pasta: (await card('Alfa')).pasta })
+  await digita(gama.id, 'chama criar {"nome":"Neto"}')
+  await frase('Gama').toContain('Pode criar e ligar chats')
+  expect((await estado()).cards.map((c) => c.nome)).toEqual(['Alfa', 'Gama'])
+})
+
+test('ligar retoma o pausado da mesma pasta e não alcança outra', async () => {
+  const a = await cria('Alfa')
+  const quadro = await cria('Quadro')
+  const longe = await tela.evaluate((p) => window.central.criarCard({ nome: 'Longe', pasta: p, modelo: null, modoPermissao: 'default', sessaoId: null }), tmpdir())
+  for (const nome of ['Alfa', 'Quadro', 'Longe']) await chega(nome, 'parado')
+  await digita(longe, 'conversa de outra pasta')
+  await frase('Longe').toContain('outra pasta')
+  const { sessaoId } = await card('Longe')
+  await tela.evaluate((id) => window.central.mudarCard(id, { pausado: true }), quadro)
+  await tela.evaluate((id) => window.central.mudarCard(id, { podeCriarChats: true }), a)
+
+  await digita(a, 'chama ligar {"chat":"Longe"}')
+  await frase('Alfa').toContain('Não há chat para ligar')
+  await digita(a, `chama criar {"nome":"Copia","conversa":"${sessaoId}"}`)
+  await frase('Alfa').toContain('Não há conversa salva')
+  await tela.evaluate((id) => window.central.mudarCard(id, { modoPermissao: 'auto' }), quadro)
+  await digita(a, 'chama ligar {"chat":"Quadro"}')
+  await frase('Alfa').toContain('mais aberto')
+  await tela.evaluate((id) => window.central.mudarCard(id, { modoPermissao: 'default' }), quadro)
+  await digita(a, 'chama ligar {"chat":"Quadro"}')
+  await chega('Quadro', 'parado')
+  expect((await card('Alfa')).ligadoA).toEqual([quadro])
+  await tela.evaluate((id) => window.central.apagarCard(id), quadro)
+})
+
+test('chat criado continua a conversa salva, uma vez só, até o teto de oito', async () => {
+  const a = await cria('Alfa')
+  const velho = await cria('Velho')
+  await chega('Alfa', 'parado')
+  await chega('Velho', 'parado')
+  await digita(velho, 'conversa antiga')
+  await frase('Velho').toBe('ouvi: conversa antiga')
+  const { sessaoId } = await card('Velho')
+  await tela.evaluate((id) => window.central.mudarCard(id, { podeCriarChats: true }), a)
+  const pedido = `chama criar {"nome":"Retomado","conversa":"${sessaoId}"}`
+  await digita(a, pedido)
+  await frase('Alfa').toContain('já está em outro card')
+  await tela.evaluate((id) => window.central.apagarCard(id), velho)
+  await digita(a, pedido)
+  await nasce('Retomado')
+  await chega('Retomado', 'parado')
+  expect(await card('Retomado')).toMatchObject({ sessaoId, ligadoA: [a] })
+
+  for (let n = 2; n <= 8; n++) {
+    await digita(a, `chama criar {"nome":"Chat ${n}"}`)
+    await expect.poll(async () => (await estado()).cards.length, { timeout: 60_000 }).toBe(n + 1)
+    await chega('Alfa', 'parado')
+  }
+  await digita(a, 'chama criar {"nome":"Demais"}')
+  await frase('Alfa').toContain('é o limite')
+  expect((await estado()).cards).toHaveLength(9)
+})
+
+test('a barra lateral mostra o uso do plano', async () => {
+  await cria('Alfa')
+  await expect(tela.getByRole('region', { name: 'Uso do Claude' })).toContainText('24%', { timeout: 60_000 })
+})
+
+test('o chat que termina fora da tela fica marcado até a pessoa abrir', async () => {
+  const a = await cria('Alfa')
+  await chega('Alfa', 'parado')
+  expect((await card('Alfa')).terminou).toBe(false)
+  await digita(a, 'oi')
+  await expect.poll(async () => (await card('Alfa')).terminou, { timeout: 60_000 }).toBe(true)
+  await tela.evaluate((id) => window.central.abrirTerminal(id, 100, 30), a)
+  expect((await card('Alfa')).terminou).toBe(false)
+  await digita(a, 'de novo')
+  await frase('Alfa').toBe('ouvi: de novo')
+  expect((await card('Alfa')).terminou).toBe(false)
 })
 
 test('apagar um card enquanto o app sobe não derruba os outros', async () => {

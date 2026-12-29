@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent } from 'react'
-import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
+import { MODOS_DE_PERMISSAO, type Abas, type CardNaTela, type Central, type EstadoDaTela, type Uso } from '../nucleo/contratos'
 import { Apagar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
+import { mesmaPasta } from '../nucleo/regras'
 import { Terminal } from './Terminal'
-import { agrupar, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, nomeDaPasta, textoDoErro, textoEsperando } from './textos'
+import { agrupar, andamento, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, MODOS, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
-type Aberto = { tipo: 'novo' | 'config' } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
+type Aberto = { tipo: 'novo' | 'config' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -15,7 +16,7 @@ interface Terminais {
 const ARRASTADO = 'application/x-card'
 const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
 const TODOS = ''
-// Trocar de aba não acorda nem retoma ninguém: isso só acontece com um clique no card.
+// Ao voltar a uma aba, estes não reabrem sozinhos.
 const FECHADOS = ['dormindo', 'pausado', 'falhou']
 
 export function App({ central }: { central: Central }) {
@@ -49,7 +50,10 @@ export function App({ central }: { central: Central }) {
   const cards = estado?.cards ?? []
   const porId = new Map(cards.map((card) => [card.id, card]))
   const projetos = agrupar(cards)
-  const aba = projetos.length > 1 && projetos.some(([projeto]) => projeto === escolhida) ? escolhida : TODOS
+  const nomeDaAba = (projeto: string) => estado?.abas?.[projeto]?.nome ?? projeto
+  const estaFechada = (projeto: string) => estado?.abas?.[projeto]?.fechada ?? false
+  const comAba = projetos.filter(([projeto]) => !estaFechada(projeto))
+  const aba = projetos.length > 1 && comAba.some(([projeto]) => projeto === escolhida) ? escolhida : TODOS
   const naAba = aba === TODOS ? projetos : projetos.filter(([projeto]) => projeto === aba)
   const terminais = porAba[aba] ?? NENHUM
   const setTerminais = (mudar: (atual: Terminais) => Terminais, em = aba) => setPorAba((todas) => ({ ...todas, [em]: mudar(todas[em] ?? NENHUM) }))
@@ -61,10 +65,15 @@ export function App({ central }: { central: Central }) {
     setEscolhida(projeto)
   }
 
+  const mudarAba = (projeto: string, mudanca: Abas[string]) =>
+    central.configurar({ abas: { ...estado?.abas, [projeto]: { ...estado?.abas?.[projeto], ...mudanca } } })
+
   function trocarDeAba(projeto: string) {
     if (projeto === aba) return
     setTerminais(({ abertos: antes, focado, vez }) => {
-      const abertos = antes.filter((id) => !FECHADOS.includes(porId.get(id)?.atividade ?? 'dormindo'))
+      const lembrados = antes.filter((id) => !FECHADOS.includes(porId.get(id)?.atividade ?? 'dormindo'))
+      const primeiro = antes.length || projeto === TODOS ? undefined : quemAbrir(cards.filter((card) => nomeDaPasta(card.pasta) === projeto))
+      const abertos = primeiro ? [primeiro.id] : lembrados
       return { abertos, focado: focado && abertos.includes(focado) ? focado : (abertos.at(-1) ?? null), vez }
     }, projeto)
     escolher(projeto)
@@ -104,21 +113,55 @@ export function App({ central }: { central: Central }) {
     <div className="app">
       {projetos.length > 1 && (
         <div className="abas" role="group" aria-label="Projetos">
-          {[[TODOS, cards] as const, ...projetos].map(([projeto, doProjeto]) => {
+          {[[TODOS, cards] as const, ...comAba].map(([projeto, doProjeto]) => {
             const chamado = chamadoDoTopo(doProjeto)
-            const nome = projeto || 'Todos'
+            const { rodando, terminou } = andamento(doProjeto)
+            const resumo = [chamado, rodando, terminou].filter(Boolean).join(', ')
+            const nome = projeto === TODOS ? 'Todos' : nomeDaAba(projeto)
+            const ativa = projeto === aba
             return (
-              <button
-                key={projeto}
-                type="button"
-                aria-pressed={projeto === aba}
-                aria-label={chamado ? `${nome}, ${chamado}` : nome}
-                title={chamado || undefined}
-                onClick={() => trocarDeAba(projeto)}
-              >
-                {nome}
-                {projeto && chamado && <span className="marca">{parseInt(chamado)}</span>}
-              </button>
+              <div key={projeto} className={ativa ? 'aba ativa' : 'aba'}>
+                <button
+                  type="button"
+                  className="nome-da-aba"
+                  aria-pressed={ativa}
+                  aria-label={resumo ? `${nome}, ${resumo}` : nome}
+                  title={resumo || undefined}
+                  onClick={() => trocarDeAba(projeto)}
+                >
+                  {nome}
+                  {rodando && <span className="bola rodando" />}
+                  {terminou && <span className="bola terminou" />}
+                  {projeto !== TODOS && chamado && <span className="marca">{parseInt(chamado)}</span>}
+                </button>
+                {projeto !== TODOS && ativa && (
+                  <button
+                    type="button"
+                    aria-label={`Renomear a aba ${nome}`}
+                    title="Renomear a aba"
+                    onClick={() => {
+                      setErro('')
+                      setDialogo({ tipo: 'aba', projeto })
+                    }}
+                  >
+                    ✎
+                  </button>
+                )}
+                {projeto !== TODOS && (
+                  <button
+                    type="button"
+                    aria-label={`Fechar a aba ${nome}`}
+                    title="Fechar a aba. Os chats continuam em Todos."
+                    onClick={() => {
+                      // Pela troca de aba, para não reabrir em Todos um chat que a pessoa pausou.
+                      if (projeto === aba) trocarDeAba(TODOS)
+                      void tentar(() => mudarAba(projeto, { fechada: true }))
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             )
           })}
         </div>
@@ -135,9 +178,19 @@ export function App({ central }: { central: Central }) {
             {chamadoDoTopo(cards)}
           </p>
         </div>
+        {estado?.uso && <MedidorDeUso uso={estado.uso} />}
         {naAba.map(([projeto, doProjeto]) => (
-          <section key={projeto} aria-label={projeto}>
-            {aba === TODOS && <h2>{projeto}</h2>}
+          <section key={projeto} aria-label={nomeDaAba(projeto)}>
+            {aba === TODOS && (
+              <h2>
+                {nomeDaAba(projeto)}
+                {projetos.length > 1 && estaFechada(projeto) && (
+                  <button type="button" aria-label={`Abrir a aba ${nomeDaAba(projeto)}`} onClick={() => tentar(() => mudarAba(projeto, { fechada: false }))}>
+                    Abrir aba
+                  </button>
+                )}
+              </h2>
+            )}
             <ul>
               {doProjeto.map((card) => (
                 <Cartao
@@ -203,19 +256,51 @@ export function App({ central }: { central: Central }) {
           aoCriar={(id, pasta) => {
             setDialogo(null)
             const destino = aba === TODOS ? TODOS : nomeDaPasta(pasta)
-            if (destino !== aba) escolher(destino)
+            if (destino !== aba) {
+              escolher(destino)
+              if (estaFechada(destino)) void tentar(() => mudarAba(destino, { fechada: false }))
+            }
             // O card novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
             setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
           }}
         />
       )}
       {dialogo?.tipo === 'config' && estado && <Configuracoes {...comum} estado={estado} central={central} />}
-      {doDialogo && dialogo?.tipo === 'renomear' && <Renomear {...comum} card={doDialogo} central={central} />}
+      {dialogo?.tipo === 'aba' && (
+        <Renomear {...comum} titulo="Renomear a aba" atual={nomeDaAba(dialogo.projeto)} aoSalvar={(nome) => mudarAba(dialogo.projeto, { nome })} />
+      )}
+      {doDialogo && dialogo?.tipo === 'renomear' && (
+        <Renomear {...comum} titulo={`Renomear ${doDialogo.nome}`} atual={doDialogo.nome} aoSalvar={(nome) => central.mudarCard(doDialogo.id, { nome })} />
+      )}
       {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} card={doDialogo} central={central} />}
       {doDialogo && dialogo?.tipo === 'ligar' && (
-        <Ligar {...comum} card={doDialogo} central={central} outros={cards.filter((c) => c.id !== doDialogo.id && !doDialogo.ligadoA.includes(c.id))} />
+        <Ligar
+          {...comum}
+          card={doDialogo}
+          central={central}
+          outros={cards.filter((c) => c.id !== doDialogo.id && !doDialogo.ligadoA.includes(c.id) && mesmaPasta(c.pasta, doDialogo.pasta))}
+        />
       )}
     </div>
+  )
+}
+
+function MedidorDeUso({ uso }: { uso: Uso }) {
+  const janelas = [
+    ['Sessão de 5 h', uso.sessao],
+    ['Semana', uso.semana],
+  ] as const
+  return (
+    <section className="uso" aria-label="Uso do Claude" title={`Lido às ${new Date(uso.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}>
+      {janelas.map(([nome, { porcento, renovaEm }]) => (
+        <div key={nome}>
+          <p>
+            {nome}: <strong>{porcento}%</strong> <small>{quandoRenova(renovaEm)}</small>
+          </p>
+          <meter aria-label={nome} min={0} max={100} low={70} high={90} optimum={0} value={porcento} />
+        </div>
+      ))}
+    </section>
   )
 }
 
@@ -234,6 +319,7 @@ interface PropsDoCartao {
 
 function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, aoSairDoFoco, aoAbrir, pedir }: PropsDoCartao) {
   const [sobre, setSobre] = useState(false)
+  const [menuAberto, setMenuAberto] = useState(false)
 
   function soltar(evento: DragEvent) {
     evento.preventDefault()
@@ -281,7 +367,10 @@ function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, a
         >
           {card.nome}
         </button>
-        <span className="estado">{ESTADOS[card.atividade]}</span>
+        <span className="estado">
+          {card.terminou && <span className="bola terminou" role="img" aria-label="Terminou" title="Terminou e você ainda não abriu" />}
+          {ESTADOS[card.atividade]}
+        </span>
       </div>
       {card.ultimaFrase && <p className="frase">{card.ultimaFrase}</p>}
       {card.mensagensEsperando > 0 && <p className="esperando">{textoEsperando(card.mensagensEsperando)}</p>}
@@ -310,13 +399,14 @@ function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, a
           Abrir ao lado
         </button>
         <details
+          onToggle={(e) => setMenuAberto(e.currentTarget.open)}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.currentTarget.open = false
             e.currentTarget.querySelector('summary')!.focus()
           }}
         >
-          <summary>Mais</summary>
+          <summary>{menuAberto ? 'Menos' : 'Mais'}</summary>
           <div className="menu">
             <button type="button" onClick={doMenu(() => pedir('renomear'))}>
               Renomear
@@ -341,6 +431,26 @@ function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, a
             >
               Sempre acordado
             </button>
+            <button
+              type="button"
+              aria-pressed={card.podeCriarChats === true}
+              title="O Claude deste chat pode abrir chats nesta pasta e se ligar aos que já existem nela."
+              onClick={doMenu(() => tentar(() => central.mudarCard(card.id, { podeCriarChats: !card.podeCriarChats })))}
+            >
+              Pode criar e ligar chats
+            </button>
+            <select
+              aria-label={`Modo de permissão de ${card.nome}`}
+              title="Vale na próxima vez que o chat abrir. Para mudar agora, use Shift+Tab no terminal."
+              value={card.modoPermissao}
+              onChange={(e) => tentar(() => central.mudarCard(card.id, { modoPermissao: e.target.value as CardNaTela['modoPermissao'] }))}
+            >
+              {MODOS_DE_PERMISSAO.map((modo) => (
+                <option key={modo} value={modo}>
+                  {MODOS[modo]}
+                </option>
+              ))}
+            </select>
             <button type="button" className="perigo" onClick={doMenu(() => pedir('apagar'))}>
               Apagar
             </button>
