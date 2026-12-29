@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { acharTranscricao, fraseDe, lerConversa, ultimaFrase } from './transcricao'
+import { acharTranscricao, fraseDe, lerConversa, temConversa, ultimaFrase } from './transcricao'
 
 let pasta: string
 let arquivo: string
@@ -76,6 +76,33 @@ it('acha a transcrição pelo id e recusa id que viraria caminho', async () => {
   expect(await acharTranscricao(id, pasta)).toBe(caminho)
   expect(await acharTranscricao('..\\fora', pasta)).toBeNull()
   expect(await acharTranscricao(id, join(pasta, 'nada'))).toBeNull()
+})
+
+it('a leitura cresce até achar o que falta, sem cortar linha nem letra', async () => {
+  const ferramenta = (letras: number) => linha('user', [{ type: 'tool_result', content: 'é'.repeat(letras) }])
+  for (const [antes, depois] of [[0, 10], [200_000, 100_000], [900_000, 700_000]] as const) {
+    // Um byte a mais por vez: o corte cai no meio do 'é' em algum deles.
+    for (const folga of ['', 'x']) {
+      writeFileSync(arquivo, linha('user', 'pergunta ção') + linha('assistant', texto('começo é')) + ferramenta(antes) + linha('assistant', texto('fim é')) + ferramenta(depois) + folga)
+      expect(await lerConversa(arquivo, 1)).toBe('Claude:\ncomeço é\nfim é')
+      expect(await lerConversa(arquivo, 2)).toBe('Pessoa:\npergunta ção\n\nClaude:\ncomeço é\nfim é')
+      expect(await ultimaFrase(arquivo)).toBe('fim é')
+      expect(await temConversa(arquivo)).toBe(true)
+    }
+  }
+  writeFileSync(arquivo, linha('user', 'aviso', { isMeta: true }))
+  expect(await temConversa(arquivo)).toBe(false)
+})
+
+it('usa o caminho gravado, e procura nos projetos quando o arquivo saiu de lá', async () => {
+  const id = '0b0f7d0e-1111-4111-8111-111111111111'
+  mkdirSync(join(pasta, 'projects', 'novo'), { recursive: true })
+  const achada = join(pasta, 'projects', 'novo', `${id}.jsonl`)
+  writeFileSync(achada, '')
+  writeFileSync(arquivo, '')
+  expect(await acharTranscricao(id, pasta, arquivo)).toBe(arquivo)
+  rmSync(arquivo)
+  expect(await acharTranscricao(id, pasta, arquivo)).toBe(achada)
 })
 
 it('a linha de fechamento do kit não vira a frase do card', () => {

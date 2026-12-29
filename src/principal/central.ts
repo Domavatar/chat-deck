@@ -5,7 +5,7 @@ import { abrirCanal, RecusaDoCanal, type Canal, type PedidoDeChat } from '../cla
 import { ambienteDoClaude, argumentosDoClaude } from '../claude/comando'
 import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa, statusDaSessao } from '../claude/importacao'
 import { abrirTerminal, type Terminal } from '../claude/terminal'
-import { acharTranscricao, fraseDe, lerConversa, pastaDaConversa, ultimaFrase } from '../claude/transcricao'
+import { acharTranscricao, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
@@ -348,8 +348,8 @@ export class CentralDeChats {
         }
         throw new RecusaDoCanal('Essa conversa já está aberta em outro programa. Feche lá e tente de novo.')
       }
-      let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude)
-      if (transcricao && !(await lerConversa(transcricao, 1))) {
+      let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude, card.transcricao)
+      if (transcricao && !(await temConversa(transcricao))) {
         // Depois de um /clear o arquivo existe sem mensagem nenhuma, e o Claude se recusa a retomá-lo.
         transcricao = null
         sessaoId = randomUUID()
