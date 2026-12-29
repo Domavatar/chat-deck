@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -285,6 +286,48 @@ test('o chat que termina fora da tela fica marcado até a pessoa abrir', async (
   await digita(a, 'de novo')
   await frase('Alfa').toBe('ouvi: de novo')
   expect((await card('Alfa')).terminou).toBe(false)
+})
+
+test('o link do terminal abre no navegador, e só se for da web', async () => {
+  const a = await cria('Alfa')
+  await chega('Alfa', 'parado')
+  await app.evaluate(({ shell }) => {
+    const abertos: string[] = []
+    Object.assign(globalThis, { abertos })
+    shell.openExternal = async (endereco) => void abertos.push(endereco)
+  })
+  const abertos = () => app.evaluate(() => (globalThis as unknown as { abertos: string[] }).abertos)
+  await tela.getByRole('button', { name: 'Alfa', exact: true }).click()
+  await digita(a, 'link https://exemplo.test/pull/5')
+  const link = tela.locator('.xterm-rows span', { hasText: /^abre-aqui$/ }).last()
+  await expect(link).toBeVisible()
+  const onde = (await link.boundingBox())!
+  await tela.mouse.move(onde.x + 5, onde.y + 5)
+  await tela.mouse.move(onde.x + 9, onde.y + 6)
+  await expect(tela.locator('.tela')).toHaveAttribute('title', 'https://exemplo.test/pull/5')
+  await tela.mouse.down()
+  await tela.mouse.up()
+  await expect.poll(abertos).toEqual(['https://exemplo.test/pull/5'])
+  await tela.evaluate(() => ['file:///C:/Windows/System32/calc.exe', 'ms-settings:'].forEach((endereco) => window.open(endereco)))
+  await tela.waitForTimeout(500)
+  expect(await abertos()).toHaveLength(1)
+  expect(app.windows()).toHaveLength(1)
+})
+
+test('a versão nova aparece na tela, e atualizar abre o instalador e fecha o app', async () => {
+  const entrega = join(pasta, 'atualizacao')
+  mkdirSync(entrega, { recursive: true })
+  // Faz as vezes do instalador: abre e sai sem mexer em nada.
+  copyFileSync('C:\\Windows\\System32\\whoami.exe', join(entrega, 'novo.exe'))
+  const publica = (sha512: string) => writeFileSync(join(entrega, 'latest.yml'), `version: 99.0.0\npath: novo.exe\nsha512: ${sha512}\n`)
+  publica('errado')
+  await tela.getByRole('button', { name: 'Atualizar para a versão 99.0.0' }).click({ timeout: 60_000 })
+  await tela.getByRole('button', { name: 'Atualizar agora' }).click()
+  await expect(tela.getByRole('alert')).toContainText('incompleto')
+  publica(createHash('sha512').update(readFileSync(join(entrega, 'novo.exe'))).digest('base64'))
+  const fechou = app.waitForEvent('close')
+  await tela.getByRole('button', { name: 'Atualizar agora' }).click()
+  await fechou
 })
 
 test('apagar um card enquanto o app sobe não derruba os outros', async () => {

@@ -34,16 +34,23 @@ export function Terminal({ central, id, nome, focado, vez, aoFocar, aoFechar, ao
   })
 
   useEffect(() => {
+    const tela = caixa.current!
     const xterm = new Xterm({
       scrollback: 3000,
       cursorBlink: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       fontFamily: "'Cascadia Mono', Consolas, monospace",
       fontSize: 13,
       theme: { background: '#14161a', foreground: '#e4e6ea' },
+      linkHandler: {
+        activate: (_evento, endereco) => void window.open(endereco),
+        // O texto do link pode dizer uma coisa e o endereço ser outro.
+        hover: (_evento, endereco) => (tela.title = endereco),
+        leave: () => tela.removeAttribute('title'),
+      },
     })
     const ajuste = new FitAddon()
     xterm.loadAddon(ajuste)
-    xterm.open(caixa.current!)
+    xterm.open(tela)
     ajuste.fit()
     terminal.current = xterm
 
@@ -87,7 +94,7 @@ export function Terminal({ central, id, nome, focado, vez, aoFocar, aoFechar, ao
     )
 
     const observador = new ResizeObserver(() => ajuste.fit())
-    observador.observe(caixa.current!)
+    observador.observe(tela)
 
     return () => {
       montado = false

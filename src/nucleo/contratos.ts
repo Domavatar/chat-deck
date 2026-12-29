@@ -113,6 +113,8 @@ export interface Uso {
 export interface EstadoDaTela {
   cards: CardNaTela[]
   uso?: Uso | null
+  /** Versão nova do app, pronta para instalar. */
+  atualizacao?: string | null
   abas?: Abas
   iniciaComWindows: boolean
   minutosParaDormir: number
@@ -170,4 +172,6 @@ export interface Central {
   configurar(config: Config): Promise<void>
   /** Traz os chats do nodeterm que ainda não estão aqui e devolve quantos vieram. */
   importarDoNodeterm(): Promise<number>
+  /** Abre o instalador da versão nova e fecha o app. */
+  atualizar?(): Promise<void>
 }

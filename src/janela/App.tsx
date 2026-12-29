@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent } from 'react'
 import { MODOS_DE_PERMISSAO, type Abas, type CardNaTela, type Central, type EstadoDaTela, type Uso } from '../nucleo/contratos'
-import { Apagar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
+import { Apagar, Atualizar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
 import { mesmaPasta } from '../nucleo/regras'
 import { Terminal } from './Terminal'
 import { agrupar, andamento, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, MODOS, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
-type Aberto = { tipo: 'novo' | 'config' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
+type Aberto = { tipo: 'novo' | 'config' | 'atualizar' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -16,7 +16,7 @@ interface Terminais {
 const ARRASTADO = 'application/x-card'
 const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
 const TODOS = ''
-// Ao voltar a uma aba, estes não reabrem sozinhos.
+// Ao voltar a uma aba, estes não reabrem junto com os outros; se não sobrar nenhum, quemAbrir escolhe um.
 const FECHADOS = ['dormindo', 'pausado', 'falhou']
 
 export function App({ central }: { central: Central }) {
@@ -72,7 +72,7 @@ export function App({ central }: { central: Central }) {
     if (projeto === aba) return
     setTerminais(({ abertos: antes, focado, vez }) => {
       const lembrados = antes.filter((id) => !FECHADOS.includes(porId.get(id)?.atividade ?? 'dormindo'))
-      const primeiro = antes.length || projeto === TODOS ? undefined : quemAbrir(cards.filter((card) => nomeDaPasta(card.pasta) === projeto))
+      const primeiro = lembrados.length || projeto === TODOS ? undefined : quemAbrir(cards.filter((card) => nomeDaPasta(card.pasta) === projeto))
       const abertos = primeiro ? [primeiro.id] : lembrados
       return { abertos, focado: focado && abertos.includes(focado) ? focado : (abertos.at(-1) ?? null), vez }
     }, projeto)
@@ -178,6 +178,18 @@ export function App({ central }: { central: Central }) {
             {chamadoDoTopo(cards)}
           </p>
         </div>
+        {estado?.atualizacao && (
+          <button
+            type="button"
+            className="principal atualizar"
+            onClick={() => {
+              setErro('')
+              setDialogo({ tipo: 'atualizar' })
+            }}
+          >
+            Atualizar para a versão {estado.atualizacao}
+          </button>
+        )}
         {estado?.uso && <MedidorDeUso uso={estado.uso} />}
         {naAba.map(([projeto, doProjeto]) => (
           <section key={projeto} aria-label={nomeDaAba(projeto)}>
@@ -271,6 +283,9 @@ export function App({ central }: { central: Central }) {
       )}
       {doDialogo && dialogo?.tipo === 'renomear' && (
         <Renomear {...comum} titulo={`Renomear ${doDialogo.nome}`} atual={doDialogo.nome} aoSalvar={(nome) => central.mudarCard(doDialogo.id, { nome })} />
+      )}
+      {dialogo?.tipo === 'atualizar' && estado?.atualizacao && (
+        <Atualizar {...comum} central={central} versao={estado.atualizacao} trabalhando={cards.filter((card) => card.atividade === 'trabalhando').length} />
       )}
       {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} card={doDialogo} central={central} />}
       {doDialogo && dialogo?.tipo === 'ligar' && (

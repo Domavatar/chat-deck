@@ -17,11 +17,13 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Uso do plano na barra lateral (`src/claude/uso.ts`): roda `claude -p /usage`, sem gastar tokens, ao abrir a janela e a cada 5 minutos com ela aberta. O formato do texto não é documentado; se mudar, o medidor some.
 - "Ligar a..." lista só os chats da mesma pasta; arrastar um card sobre o outro liga pastas diferentes.
 - Bolas na aba: verde piscando com chat rodando, azul com chat que terminou fora da tela (`terminou`, só na memória do app; some ao abrir o chat).
+- Link do terminal abre no navegador (só http e https); o endereço aparece ao passar o mouse.
+- Atualização pela tela: `npm run instalador` entrega o instalador em `%APPDATA%\central-de-chats\atualizacao`, o app vê em até 30 s e mostra o botão. Só avisa se a versão do `package.json` subiu: subir a cada entrega.
 - O guia também manda testar no Docker, sem venv, e limpar só o que o chat criou.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Piloto em curso com o app instalado. Instalar a versão do PR 5 (fecha o app e os chats, que voltam sozinhos) e seguir usando. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
+Piloto em curso com o app instalado. Instalar a versão 0.2.0 (fecha o app e os chats, que voltam sozinhos) e seguir usando. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
 - O nodeterm é BUSL-1.1: não copiar nem adaptar código dele.

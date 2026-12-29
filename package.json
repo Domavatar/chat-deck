@@ -1,6 +1,6 @@
 {
   "name": "central-de-chats",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Cards de chats do Claude Code ligados entre si, para Windows",
@@ -17,7 +17,7 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test",
     "e2e": "npm run build && playwright test",
-    "instalador": "npm run build && electron-builder --win --x64 --publish never"
+    "instalador": "npm run build && electron-builder --win --x64 --publish never && node recursos/publicar.mjs"
   },
   "dependencies": {
     "node-pty": "^1.1.0",

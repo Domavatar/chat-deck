@@ -1,9 +1,13 @@
+import { spawn } from 'node:child_process'
 import { mkdirSync, renameSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, session, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, session, shell, Tray } from 'electron'
+import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
 import { abrirBanco } from '../dados/banco'
+import { estaInteiro, procurarAtualizacao } from './atualizacao'
 import { CentralDeChats } from './central'
 import { criarPedidos } from './pedidos'
 
@@ -14,6 +18,7 @@ const PAGINA = join(import.meta.dirname, '../renderer/index.html')
 const ICONE = join(app.getAppPath(), 'recursos/icone.png')
 const NA_BANDEJA = '--bandeja'
 const USO_A_CADA_MS = 5 * 60_000
+const PROCURA_ATUALIZACAO_MS = 30_000
 
 // Só fora do app instalado: o E2E usa uma pasta própria e um Claude de mentira.
 const teste = app.isPackaged ? undefined : process.env['CENTRAL_TESTE']
@@ -41,7 +46,11 @@ function mostrar(): void {
     webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
   janela = nova
-  nova.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // Link de um terminal vai para o navegador. O endereço vem do Claude: outro protocolo poderia abrir um programa.
+  nova.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url).catch(() => undefined)
+    return { action: 'deny' }
+  })
   nova.webContents.on('will-navigate', (evento) => evento.preventDefault())
   // Fechar destrói a janela, e com ela a memória do renderizador; os chats seguem na bandeja.
   nova.on('closed', () => {
@@ -94,6 +103,29 @@ async function subir(): Promise<void> {
   central = nova
 
   const configura = () => iniciarComWindows(banco.lerConfig().iniciaComWindows)
+  const pastaDaAtualizacao = join(dados, 'atualizacao')
+  const procura = async () => {
+    const achada = await procurarAtualizacao(pastaDaAtualizacao, app.getVersion())
+    nova.haAtualizacao(achada?.versao ?? null)
+    return achada
+  }
+  void procura().then((achada) => {
+    // O instalador da versão que já está aqui ocupa mais de 100 MB à toa. Logo depois de atualizar ele ainda está fechando.
+    if (!achada) rm(pastaDaAtualizacao, { recursive: true, force: true, maxRetries: 10, retryDelay: 1_000 }).catch(() => undefined)
+  })
+  setInterval(() => void procura(), PROCURA_ATUALIZACAO_MS)
+  const atualizar = async () => {
+    const achada = await procura()
+    if (!achada || !(await estaInteiro(achada))) throw new RecusaDoCanal('O instalador da versão nova está incompleto. Gere-o de novo.')
+    const instalador = spawn(achada.arquivo, ['--updated'], { detached: true, stdio: 'ignore' })
+    await new Promise<void>((abriu, falhou) => {
+      instalador.once('spawn', abriu)
+      instalador.once('error', falhou)
+    })
+    instalador.unref()
+    app.quit()
+  }
+
   const responder = criarPedidos(
     nova,
     async () => {
@@ -101,6 +133,7 @@ async function subir(): Promise<void> {
       return escolha.filePaths[0] ?? null
     },
     configura,
+    atualizar,
   )
   ipcMain.handle('pedir', (evento, nome: unknown, valores: unknown) => {
     if (evento.sender !== janela?.webContents || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Pedido recusado.')
