@@ -100,10 +100,7 @@ export class CentralDeChats {
       },
     })
     banco.recuperar()
-    for (const card of banco.listarCards()) {
-      const vivo = this.vivo(card.id)
-      if (card.transcricao) vivo.frase = await ultimaFrase(card.transcricao).catch(() => '')
-    }
+    void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
     this.vigia = setInterval(() => this.confereSessoes(), 2_000)
     this.mudou()
@@ -118,6 +115,22 @@ export class CentralDeChats {
         }
       }),
     )
+  }
+
+  /** Em segundo plano: ler todas as conversas atrasava em segundos o primeiro chat da subida. */
+  private async lerFrases(): Promise<void> {
+    for (const { id, transcricao } of this.o.banco.listarCards()) {
+      if (!transcricao) continue
+      const frase = await ultimaFrase(transcricao).catch(() => '')
+      if (this.fechando) return
+      // A pessoa pode ter apagado o card durante a leitura.
+      if (!frase || !this.o.banco.obterCard(id)) continue
+      const vivo = this.vivo(id)
+      // O que já está no card chegou depois da subida, e é mais novo que o arquivo.
+      if (vivo.frase) continue
+      vivo.frase = frase
+      this.mudou()
+    }
   }
 
   /** Os turnos em curso ficam marcados no banco: é assim que a próxima subida sabe o que foi interrompido. */
