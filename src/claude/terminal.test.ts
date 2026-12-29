@@ -1,9 +1,15 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { abrirTerminal, type Terminal } from './terminal'
+
+// O node:child_process de verdade, só contando as chamadas.
+vi.mock('node:child_process', async (original) => {
+  const real = await original<typeof import('node:child_process')>()
+  return { ...real, execFile: vi.fn(real.execFile) }
+})
 
 const ambiente = Object.fromEntries(Object.entries(process.env).filter((par): par is [string, string] => par[1] !== undefined))
 vi.setConfig({ testTimeout: 20_000 })
@@ -92,6 +98,24 @@ describe('processo', () => {
     expect(pids.filter(vivo)).toEqual([])
     await terminal.encerrar()
   })
+
+  it('encerrar vários juntos usa um taskkill só, mesmo com um que já sumiu', async () => {
+    const terminais = [abrir(['eco.cjs']), abrir(['arvore.cjs', '1']), abrir(['arvore.cjs', '1'])]
+    let pids: number[] = []
+    await ate(() => {
+      expect(terminais[0]!.historico()).toContain('PRONTO')
+      pids = terminais.flatMap((terminal) => [...terminal.historico().matchAll(/PID=(\d+);/g)].map((achado) => Number(achado[1])))
+      expect(pids).toHaveLength(4)
+    })
+    vi.mocked(execFile).mockClear()
+    // Sem ceder a vez, o node-pty ainda não sabe que este saiu, e o pid dele vai primeiro na lista.
+    execFileSync('C:\\Windows\\System32\\taskkill.exe', ['/PID', String(terminais[0]!.pid), '/T', '/F'])
+    await Promise.all(terminais.map((terminal) => terminal.encerrar()))
+    expect(pids.filter(vivo)).toEqual([])
+    expect(vi.mocked(execFile).mock.calls.map(([, argumentos]) => argumentos)).toEqual([
+      [...terminais.flatMap((terminal) => ['/PID', String(terminal.pid)]), '/T', '/F'],
+    ])
+  }, 60_000)
 
   it('ignora tamanho inválido e qualquer uso depois de encerrado', async () => {
     const terminal = abrir(['eco.cjs'])

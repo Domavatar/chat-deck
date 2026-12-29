@@ -77,6 +77,19 @@ function rascunhoDepoisDe(dados: string, antes: boolean): boolean {
   return rascunho
 }
 
+let paraMatar: number[] = []
+
+/** Vários taskkill juntos disputam a CPU entre si: quem encerra no mesmo instante, como ao fechar o app, divide um só. Um pid que já sumiu não impede os outros. */
+function matarArvore(pid: number): void {
+  paraMatar.push(pid)
+  if (paraMatar.length > 1) return
+  queueMicrotask(() => {
+    const pids = paraMatar.flatMap((cada) => ['/PID', String(cada)])
+    paraMatar = []
+    execFile(TASKKILL, [...pids, '/T', '/F'], { windowsHide: true }, () => {})
+  })
+}
+
 const tamanhoValido = (n: number) => Number.isInteger(n) && n > 0 && n <= 32767
 
 export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas, linhas }: OpcoesDoTerminal): Terminal {
@@ -148,9 +161,7 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
     if (encerrado) return
     const saiu = new Promise<void>((resolve) => aoEncerrar.add(() => resolve()))
     // Com o código de saída já conhecido, o pid pode ser de outro processo.
-    if (agente.exitCode === undefined) {
-      execFile(TASKKILL, ['/PID', String(pty.pid), '/T', '/F'], { windowsHide: true }, () => {})
-    }
+    if (agente.exitCode === undefined) matarArvore(pty.pid)
     await Promise.race([saiu, esperar(LIMITE_PARA_ENCERRAR, undefined, { ref: false })])
     soltarConPty()
   }
