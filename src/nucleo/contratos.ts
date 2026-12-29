@@ -49,6 +49,8 @@ export interface Card {
   /** O Claude deste card pode criar chats e se ligar a outros da mesma pasta. Só a janela muda isto. */
   podeCriarChats?: boolean
   ordem: number
+  /** Quando a pessoa abriu o terminal pela última vez. */
+  abertoEm?: number | null
   /** A sessão atual do Claude. Muda no /clear; o id do card nunca muda. */
   sessaoId: string | null
   /** Caminho do JSONL da conversa, informado pelos hooks. */

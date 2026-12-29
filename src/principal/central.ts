@@ -9,7 +9,7 @@ import { acharTranscricao, apagarConversa, fraseDe, lerConversa, pastaDaConversa
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
+import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, nomeDaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
 import { juntarSaida, type SaidaJunta } from './saida'
 
 const CONFIRMA_ENTREGA_MS = 20_000
@@ -278,6 +278,7 @@ export class CentralDeChats {
     const vivo = this.vivo(id)
     vivo.tamanho = [colunas, linhas]
     if (this.card(id).pausado) this.o.banco.mudarCard(id, { pausado: false })
+    this.o.banco.marcarAberto(id)
     try {
       await this.acordar(id)
     } finally {
@@ -342,6 +343,14 @@ export class CentralDeChats {
     const card = this.o.banco.obterCard(id)
     if (!card) throw new RecusaDoCanal('Esse chat não existe mais.')
     return card
+  }
+
+  /** Um projeto fechado volta à lista: senão a pessoa não veria quem a chama. */
+  private chama(card: Card): void {
+    const { abas } = this.o.banco.lerConfig()
+    const projeto = nomeDaPasta(card.pasta)
+    if (abas?.[projeto]?.fechada) this.configurar({ abas: { ...abas, [projeto]: { ...abas[projeto], fechada: false } } })
+    this.o.avisar(card)
   }
 
   private vivo(id: string): Vivo {
@@ -474,7 +483,7 @@ export class CentralDeChats {
     vivo.atividade = 'precisa_de_voce'
     vivo.avisoDoApp = true
     vivo.frase = 'Uma mensagem de outro chat não entrou. Envie algo aqui e ela é tentada de novo.'
-    this.o.avisar(this.card(id))
+    this.chama(this.card(id))
   }
 
   /** O token do card está no ambiente do Claude: um script dele não pode apontar o card para a conversa de outro. */
@@ -543,7 +552,7 @@ export class CentralDeChats {
       vivo.paradoDesde = Date.now()
       vivo.perguntou = false
       vivo.avisoDoApp = false
-      if (vivo.atividade === 'precisa_de_voce') this.o.avisar(this.card(id))
+      if (vivo.atividade === 'precisa_de_voce') this.chama(this.card(id))
       if (podeEntregar({ atividade: vivo.atividade, temRascunho: false })) setTimeout(() => this.entregar(id), ASSENTA_MS)
     }
     this.mudou()
@@ -691,7 +700,7 @@ export class CentralDeChats {
       vivo.paradoDesde = Date.now()
       vivo.perguntou = true
       vivo.avisoDoApp = false
-      this.o.avisar(this.card(id))
+      this.chama(this.card(id))
       return this.mudou()
     }
     if (status === 'waiting') vivo.perguntou = true
@@ -725,7 +734,7 @@ export class CentralDeChats {
         vivo.atividade = 'precisa_de_voce'
         vivo.avisoDoApp = true
         vivo.frase = 'O Claude espera uma resposta para começar. Abra o terminal.'
-        this.o.avisar(card)
+        this.chama(card)
         this.mudou()
       }
       if (vivo.entrega && agora - vivo.entrega.desde > CONFIRMA_ENTREGA_MS) void this.confereEntrega(card.id, vivo, vivo.entrega)

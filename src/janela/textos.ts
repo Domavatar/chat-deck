@@ -1,4 +1,7 @@
 import type { Atividade, CardNaTela } from '../nucleo/contratos'
+import { nomeDaPasta } from '../nucleo/regras'
+
+export { nomeDaPasta }
 
 export const MAXIMO_DE_TERMINAIS = 4
 
@@ -18,10 +21,6 @@ export const MODOS: Record<CardNaTela['modoPermissao'], string> = {
   acceptEdits: 'Aceitar edições',
   plan: 'Só planejar',
   auto: 'Automático',
-}
-
-export function nomeDaPasta(pasta: string): string {
-  return pasta.split(/[\\/]/).filter(Boolean).at(-1) ?? pasta
 }
 
 export function agrupar(cards: CardNaTela[]): [string, CardNaTela[]][] {

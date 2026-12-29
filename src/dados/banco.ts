@@ -50,6 +50,7 @@ const MIGRACOES = [
   ALTER TABLE cards ADD COLUMN pode_criar_chats INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE cards ADD COLUMN criado_por TEXT REFERENCES cards(id) ON DELETE SET NULL;
   `,
+  'ALTER TABLE cards ADD COLUMN aberto_em INTEGER',
 ]
 
 const COLUNAS_MUDAVEIS: Record<keyof MudancaDeCard, string> = {
@@ -64,7 +65,7 @@ const COLUNAS_MUDAVEIS: Record<keyof MudancaDeCard, string> = {
 
 const CARDS = `
   SELECT c.id, c.nome, c.pasta, c.modelo, c.modo_permissao AS modoPermissao, c.pausado,
-    c.sempre_acordado AS sempreAcordado, c.pode_criar_chats AS podeCriarChats, c.ordem, c.sessao_id AS sessaoId, s.transcricao, c.em_turno AS emTurno
+    c.sempre_acordado AS sempreAcordado, c.pode_criar_chats AS podeCriarChats, c.ordem, c.aberto_em AS abertoEm, c.sessao_id AS sessaoId, s.transcricao, c.em_turno AS emTurno
   FROM cards c LEFT JOIN sessoes s ON s.card_id = c.id AND s.sessao_id = c.sessao_id`
 
 const MENSAGENS = 'SELECT id, origem, destino, texto, estado, tentativas, criada_em AS criadaEm FROM mensagens'
@@ -166,6 +167,9 @@ export function abrirBanco(caminho: string) {
     },
     marcarTurno(cardId: string, emTurno: boolean) {
       db.prepare('UPDATE cards SET em_turno = ? WHERE id = ?').run(Number(emTurno), cardId)
+    },
+    marcarAberto(cardId: string) {
+      db.prepare('UPDATE cards SET aberto_em = ? WHERE id = ?').run(Date.now(), cardId)
     },
 
     ligar(a: string, b: string) {

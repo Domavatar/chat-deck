@@ -1,4 +1,4 @@
-import type { Atividade, Card, EventoDeHook, Mensagem, ModoDePermissao } from './contratos'
+import type { Atividade, Card, CardNaTela, EventoDeHook, Mensagem, ModoDePermissao } from './contratos'
 
 const FERRAMENTAS_QUE_PERGUNTAM = ['AskUserQuestion', 'ExitPlanMode']
 const MENSAGENS_POR_PAR = 20
@@ -89,6 +89,27 @@ export function textoDaMensagem(mensagem: Mensagem, nomeDaOrigem: string): strin
     semControle(mensagem.texto),
   ].join('\n')
 }
+
+export function nomeDaPasta(pasta: string): string {
+  return pasta.split(/[\\/]/).filter(Boolean).at(-1) ?? pasta
+}
+
+/** O chat antigo sai da lista principal e volta sozinho quando acorda. */
+export const ehAntigo = ({ atividade }: Pick<CardNaTela, 'atividade'>) => atividade === 'dormindo' || atividade === 'pausado'
+
+/** Só quem chama a pessoa sobe; o resto fica onde está, para a lista não andar debaixo do mouse. */
+export function chamadosPrimeiro(cards: CardNaTela[]): CardNaTela[] {
+  const chama = (card: CardNaTela) => Number(card.atividade === 'precisa_de_voce')
+  return [...cards].sort((a, b) => chama(b) - chama(a))
+}
+
+type ComData = Pick<Card, 'abertoEm'>
+
+/** A data de um projeto é a do chat dele aberto por último. */
+export const ultimaAbertura = (cards: ComData[]) => Math.max(0, ...cards.map((card) => card.abertoEm ?? 0)) || null
+
+/** Para `sort`: última abertura primeiro, e quem não tem data no fim. */
+export const maisRecente = (a: ComData, b: ComData) => (b.abertoEm ?? 0) - (a.abertoEm ?? 0)
 
 const semVariacao = (pasta: string) => pasta.replace(/[\\/]+/g, '\\').replace(/\\$/, '').toLowerCase()
 
