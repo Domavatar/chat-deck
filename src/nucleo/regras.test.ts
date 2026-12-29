@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Atividade, Card, EventoDeHook } from './contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from './regras'
+import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from './regras'
 
 const evento = (hook_event_name: EventoDeHook['hook_event_name'], resto: Partial<EventoDeHook> = {}): EventoDeHook => ({
   hook_event_name,
@@ -88,4 +88,8 @@ it('separa a tecla da pessoa do que o terminal manda sozinho', () => {
     expect(pessoaMexeu(sozinho), JSON.stringify(sozinho)).toBe(false)
   }
   for (const tecla of ['a', '\r', '\x1b', '\x1b[A', '\x7f', '\x1b[I\r']) expect(pessoaMexeu(tecla), JSON.stringify(tecla)).toBe(true)
+})
+
+it('a linha que aparece no terminal traz só quem mandou', () => {
+  expect(linhaDaMensagem('m1', 'chat\u001b[201~')).toBe('[Mensagem m1 do chat "chat[201~"]')
 })

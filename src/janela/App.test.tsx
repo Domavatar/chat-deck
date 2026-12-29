@@ -301,7 +301,7 @@ it('abrir a aba já abre um chat dela', async () => {
 it('a pessoa dá a permissão de criar chats pelo card', async () => {
   const { central } = centralDeMentira([card('1', 'api')])
   render(<App central={central} />)
-  await clicar('Pode criar e ligar chats')
+  await clicar('Pode criar, ligar e fechar chats')
   expect(central.mudarCard).toHaveBeenCalledWith('1', { podeCriarChats: true })
 })
 
@@ -346,6 +346,7 @@ it('a aba mostra que há chat rodando e que há chat terminado', async () => {
   render(<App central={central} />)
   expect((await screen.findByRole('button', { name: 'loja, 1 chat rodando' })).querySelector('.rodando')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'blog, 1 chat terminou' }).querySelector('.terminou')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Todos' }).querySelector('.bola')).toBeNull()
 })
 
 it('avisa da versão nova e só atualiza depois de confirmar', async () => {
@@ -361,4 +362,52 @@ it('avisa da versão nova e só atualiza depois de confirmar', async () => {
   expect(atualizar).not.toHaveBeenCalled()
   await clicar('Atualizar agora')
   expect(atualizar).toHaveBeenCalledOnce()
+})
+
+it('com muitos ligados a lista começa recolhida, e a escolha da pessoa fica', async () => {
+  const outros = ['2', '3', '4', '5']
+  const cards = [card('muitos', 'central', outros), ...outros.map((id) => card(id, `chat ${id}`, ['muitos']))]
+  const { unmount } = render(<App central={centralDeMentira(cards).central} />)
+  const botao = await screen.findByRole('button', { name: /Ligado a 4 chats/ })
+  expect(botao.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('list', { name: 'Ligados a central' })).toBeNull()
+  await act(async () => void fireEvent.click(botao))
+  expect(within(screen.getByRole('list', { name: 'Ligados a central' })).getAllByRole('listitem')).toHaveLength(4)
+  unmount()
+  render(<App central={centralDeMentira(cards).central} />)
+  expect(await screen.findByRole('list', { name: 'Ligados a central' })).toBeTruthy()
+  localStorage.clear()
+})
+
+it('em Todos cada projeto recolhe, avisa o que acontece nele, e a escolha fica', async () => {
+  const [api, site] = deDoisProjetos()
+  const cards = [api!, { ...site!, atividade: 'precisa_de_voce' as const }]
+  const { unmount } = render(<App central={centralDeMentira(cards).central} />)
+  await clicar('Recolher blog')
+  expect(screen.queryByRole('button', { name: 'site' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Expandir blog' }).querySelector('.marca')?.textContent).toBe('1')
+  expect(screen.getByRole('button', { name: 'api' })).toBeTruthy()
+  unmount()
+  render(<App central={centralDeMentira(cards).central} />)
+  expect(await screen.findByRole('button', { name: 'Expandir blog' })).toBeTruthy()
+  await clicar('Recolher todos os projetos')
+  expect(screen.queryByRole('button', { name: 'api' })).toBeNull()
+  await clicar('Expandir todos os projetos')
+  expect(screen.getByRole('button', { name: 'site' })).toBeTruthy()
+  localStorage.clear()
+})
+
+it('o + pede a pasta: projeto novo abre o diálogo, e o que já existe só abre a aba', async () => {
+  const { central } = centralDeMentira(deDoisProjetos())
+  central.escolherPasta.mockResolvedValueOnce('C:\\projetos\\novo')
+  render(<App central={central} />)
+  await screen.findByRole('button', { name: 'api' })
+  await clicar('Novo projeto')
+  expect(within(screen.getByRole('dialog', { name: 'Novo projeto' })).getByDisplayValue('C:\\projetos\\novo')).toBeTruthy()
+  await clicar('Cancelar')
+  central.escolherPasta.mockResolvedValueOnce('c:/projetos/blog/')
+  await clicar('Novo projeto')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'blog' }).getAttribute('aria-pressed')).toBe('true')
+  localStorage.clear()
 })

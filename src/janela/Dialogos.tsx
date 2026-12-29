@@ -26,10 +26,11 @@ interface Comum {
 interface PropsDoNovoChat extends Comum {
   central: Central
   pastaInicial: string
+  projetoNovo: boolean
   aoCriar: (id: string, pasta: string) => void
 }
 
-export function NovoChat({ central, pastaInicial, aoCriar, aviso, tentar, aoFechar }: PropsDoNovoChat) {
+export function NovoChat({ central, pastaInicial, projetoNovo, aoCriar, aviso, tentar, aoFechar }: PropsDoNovoChat) {
   const [pasta, setPasta] = useState(pastaInicial)
 
   async function criar(evento: FormEvent<HTMLFormElement>) {
@@ -48,10 +49,11 @@ export function NovoChat({ central, pastaInicial, aoCriar, aviso, tentar, aoFech
   }
 
   return (
-    <Dialogo titulo="Novo chat" aviso={aviso} aoFechar={aoFechar}>
+    <Dialogo titulo={projetoNovo ? 'Novo projeto' : 'Novo chat'} aviso={aviso} aoFechar={aoFechar}>
+      {projetoNovo && <p>O projeto ganha uma aba assim que o primeiro chat dele for criado.</p>}
       <form onSubmit={criar}>
         <label>
-          Nome
+          {projetoNovo ? 'Nome do primeiro chat' : 'Nome'}
           <input name="nome" required maxLength={80} autoFocus />
         </label>
         <label>

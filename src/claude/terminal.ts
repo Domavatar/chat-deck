@@ -7,7 +7,8 @@ import { spawn } from 'node-pty'
 
 const TETO_DO_HISTORICO = 512 * 1024
 const ESPERA_DA_COLAGEM = 400
-const LIMITE_PARA_ENCERRAR = 5000
+// Com a CPU cheia, o taskkill leva 2 s sozinho e bem mais na disputa.
+const LIMITE_PARA_ENCERRAR = 9_000
 const TASKKILL = 'C:\\Windows\\System32\\taskkill.exe'
 
 export interface OpcoesDoTerminal {

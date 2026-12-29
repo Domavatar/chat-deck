@@ -5,7 +5,7 @@ import { mesmaPasta } from '../nucleo/regras'
 import { Terminal } from './Terminal'
 import { agrupar, andamento, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, MODOS, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
-type Aberto = { tipo: 'novo' | 'config' | 'atualizar' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
+type Aberto = { tipo: 'config' | 'atualizar' } | { tipo: 'novo'; projeto?: string } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -14,6 +14,8 @@ interface Terminais {
 }
 
 const ARRASTADO = 'application/x-card'
+/** Com mais ligados que isto, a lista já começa recolhida. */
+const LIGADOS_A_VISTA = 3
 const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
 const TODOS = ''
 // Ao voltar a uma aba, estes não reabrem junto com os outros; se não sobrar nenhum, quemAbrir escolhe um.
@@ -25,6 +27,7 @@ export function App({ central }: { central: Central }) {
   const [porAba, setPorAba] = useState<Record<string, Terminais>>({})
   // A janela é destruída ao ir para a bandeja; a aba escolhida precisa sobreviver a isso.
   const [escolhida, setEscolhida] = useState(() => localStorage.getItem('aba') ?? TODOS)
+  const [recolhidos, setRecolhidos] = useState<string[]>(() => JSON.parse(localStorage.getItem('recolhidos') ?? '[]'))
   const [cardEmFoco, setCardEmFoco] = useState<string | null>(null)
   const [dialogo, setDialogo] = useState<Aberto | null>(null)
 
@@ -55,6 +58,8 @@ export function App({ central }: { central: Central }) {
   const comAba = projetos.filter(([projeto]) => !estaFechada(projeto))
   const aba = projetos.length > 1 && comAba.some(([projeto]) => projeto === escolhida) ? escolhida : TODOS
   const naAba = aba === TODOS ? projetos : projetos.filter(([projeto]) => projeto === aba)
+  const estaRecolhido = (projeto: string) => recolhidos.includes(projeto)
+  const todosRecolhidos = projetos.every(([projeto]) => estaRecolhido(projeto))
   const terminais = porAba[aba] ?? NENHUM
   const setTerminais = (mudar: (atual: Terminais) => Terminais, em = aba) => setPorAba((todas) => ({ ...todas, [em]: mudar(todas[em] ?? NENHUM) }))
   const abertos = terminais.abertos.filter((id) => porId.has(id))
@@ -63,6 +68,21 @@ export function App({ central }: { central: Central }) {
   function escolher(projeto: string) {
     localStorage.setItem('aba', projeto)
     setEscolhida(projeto)
+  }
+
+  function recolher(projetos: string[]) {
+    localStorage.setItem('recolhidos', JSON.stringify(projetos))
+    setRecolhidos(projetos)
+  }
+
+  async function novoProjeto() {
+    const pasta = await central.escolherPasta()
+    if (!pasta) return
+    const existente = cards.find((card) => mesmaPasta(card.pasta, pasta))
+    if (!existente) return setDialogo({ tipo: 'novo', projeto: pasta })
+    const projeto = nomeDaPasta(existente.pasta)
+    if (estaFechada(projeto)) await mudarAba(projeto, { fechada: false })
+    trocarDeAba(projeto)
   }
 
   const mudarAba = (projeto: string, mudanca: Abas[string]) =>
@@ -115,7 +135,8 @@ export function App({ central }: { central: Central }) {
         <div className="abas" role="group" aria-label="Projetos">
           {[[TODOS, cards] as const, ...comAba].map(([projeto, doProjeto]) => {
             const chamado = chamadoDoTopo(doProjeto)
-            const { rodando, terminou } = andamento(doProjeto)
+            // Todos é só a biblioteca: quem mostra atividade é a aba de cada projeto.
+            const { rodando, terminou } = andamento(projeto === TODOS ? [] : doProjeto)
             const resumo = [chamado, rodando, terminou].filter(Boolean).join(', ')
             const nome = projeto === TODOS ? 'Todos' : nomeDaAba(projeto)
             const ativa = projeto === aba
@@ -164,6 +185,9 @@ export function App({ central }: { central: Central }) {
               </div>
             )
           })}
+          <button type="button" className="nova-aba" aria-label="Novo projeto" title="Novo projeto: escolha a pasta" onClick={() => tentar(novoProjeto)}>
+            +
+          </button>
         </div>
       )}
       <nav aria-label="Chats">
@@ -191,11 +215,25 @@ export function App({ central }: { central: Central }) {
           </button>
         )}
         {estado?.uso && <MedidorDeUso uso={estado.uso} />}
+        {aba === TODOS && projetos.length > 1 && (
+          <button type="button" className="recolher" onClick={() => recolher(todosRecolhidos ? [] : projetos.map(([projeto]) => projeto))}>
+            {todosRecolhidos ? 'Expandir todos os projetos' : 'Recolher todos os projetos'}
+          </button>
+        )}
         {naAba.map(([projeto, doProjeto]) => (
           <section key={projeto} aria-label={nomeDaAba(projeto)}>
             {aba === TODOS && (
               <h2>
-                {nomeDaAba(projeto)}
+                <button
+                  type="button"
+                  className="projeto"
+                  aria-label={`${estaRecolhido(projeto) ? 'Expandir' : 'Recolher'} ${nomeDaAba(projeto)}`}
+                  aria-expanded={!estaRecolhido(projeto)}
+                  onClick={() => recolher(estaRecolhido(projeto) ? recolhidos.filter((p) => p !== projeto) : [...recolhidos, projeto])}
+                >
+                  {estaRecolhido(projeto) ? '▸' : '▾'} {nomeDaAba(projeto)}
+                  {estaRecolhido(projeto) && <Resumo cards={doProjeto} />}
+                </button>
                 {projetos.length > 1 && estaFechada(projeto) && (
                   <button type="button" aria-label={`Abrir a aba ${nomeDaAba(projeto)}`} onClick={() => tentar(() => mudarAba(projeto, { fechada: false }))}>
                     Abrir aba
@@ -203,7 +241,7 @@ export function App({ central }: { central: Central }) {
                 )}
               </h2>
             )}
-            <ul>
+            <ul hidden={aba === TODOS && estaRecolhido(projeto)}>
               {doProjeto.map((card) => (
                 <Cartao
                   key={card.id}
@@ -264,10 +302,11 @@ export function App({ central }: { central: Central }) {
         <NovoChat
           {...comum}
           central={central}
-          pastaInicial={aba === TODOS ? '' : naAba[0]![1][0]!.pasta}
+          pastaInicial={dialogo.projeto ?? (aba === TODOS ? '' : naAba[0]![1][0]!.pasta)}
+          projetoNovo={dialogo.projeto !== undefined}
           aoCriar={(id, pasta) => {
             setDialogo(null)
-            const destino = aba === TODOS ? TODOS : nomeDaPasta(pasta)
+            const destino = aba === TODOS && !dialogo.projeto ? TODOS : nomeDaPasta(pasta)
             if (destino !== aba) {
               escolher(destino)
               if (estaFechada(destino)) void tentar(() => mudarAba(destino, { fechada: false }))
@@ -297,6 +336,22 @@ export function App({ central }: { central: Central }) {
         />
       )}
     </div>
+  )
+}
+
+/** O que não pode sumir quando o projeto está recolhido. */
+function Resumo({ cards }: { cards: CardNaTela[] }) {
+  const chamado = chamadoDoTopo(cards)
+  return (
+    <>
+      {' '}
+      ({cards.length})
+      {chamado && (
+        <span className="marca" title={chamado}>
+          {parseInt(chamado)}
+        </span>
+      )}
+    </>
   )
 }
 
@@ -335,6 +390,17 @@ interface PropsDoCartao {
 function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, aoSairDoFoco, aoAbrir, pedir }: PropsDoCartao) {
   const [sobre, setSobre] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
+  // Trocar de aba desmonta o card, e fechar a janela apaga tudo: a escolha fica fora do React.
+  const chaveDosLigados = `ligados-${card.id}`
+  const [escolha, setEscolha] = useState(() => localStorage.getItem(chaveDosLigados))
+  const varios = card.ligadoA.length > 1
+  const mostraLigados = !varios || (escolha ? escolha === 'mostra' : card.ligadoA.length <= LIGADOS_A_VISTA)
+
+  function alternarLigados() {
+    const nova = mostraLigados ? 'recolhe' : 'mostra'
+    localStorage.setItem(chaveDosLigados, nova)
+    setEscolha(nova)
+  }
 
   function soltar(evento: DragEvent) {
     evento.preventDefault()
@@ -389,7 +455,12 @@ function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, a
       </div>
       {card.ultimaFrase && <p className="frase">{card.ultimaFrase}</p>}
       {card.mensagensEsperando > 0 && <p className="esperando">{textoEsperando(card.mensagensEsperando)}</p>}
-      {card.ligadoA.length > 0 && (
+      {varios && (
+        <button type="button" className="recolher" aria-expanded={mostraLigados} onClick={alternarLigados}>
+          {mostraLigados ? '▾' : '▸'} Ligado a {card.ligadoA.length} chats
+        </button>
+      )}
+      {card.ligadoA.length > 0 && mostraLigados && (
         <ul className="ligados" aria-label={`Ligados a ${card.nome}`}>
           {card.ligadoA.map((id) => {
             const outro = porId.get(id)
@@ -449,10 +520,10 @@ function Cartao({ card, porId, central, tentar, focado, ligadoAoFoco, aoFocar, a
             <button
               type="button"
               aria-pressed={card.podeCriarChats === true}
-              title="O Claude deste chat pode abrir chats nesta pasta e se ligar aos que já existem nela."
+              title="O Claude deste chat pode abrir chats nesta pasta, se ligar aos que já existem nela e fechar os ligados que terminaram."
               onClick={doMenu(() => tentar(() => central.mudarCard(card.id, { podeCriarChats: !card.podeCriarChats })))}
             >
-              Pode criar e ligar chats
+              Pode criar, ligar e fechar chats
             </button>
             <select
               aria-label={`Modo de permissão de ${card.nome}`}
