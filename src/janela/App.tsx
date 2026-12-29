@@ -2,16 +2,28 @@ import { useCallback, useEffect, useState, type DragEvent, type MouseEvent } fro
 import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { Apagar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
 import { Terminal } from './Terminal'
-import { agrupar, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, textoDoErro, textoEsperando } from './textos'
+import { agrupar, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, nomeDaPasta, textoDoErro, textoEsperando } from './textos'
 
 type Aberto = { tipo: 'novo' | 'config' } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
+interface Terminais {
+  abertos: string[]
+  focado: string | null
+  vez: number
+}
+
 const ARRASTADO = 'application/x-card'
+const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
+const TODOS = ''
+// Trocar de aba não acorda nem retoma ninguém: isso só acontece com um clique no card.
+const FECHADOS = ['dormindo', 'pausado', 'falhou']
 
 export function App({ central }: { central: Central }) {
   const [estado, setEstado] = useState<EstadoDaTela | null>(null)
   const [erro, setErro] = useState('')
-  const [terminais, setTerminais] = useState<{ abertos: string[]; focado: string | null; vez: number }>({ abertos: [], focado: null, vez: 0 })
+  const [porAba, setPorAba] = useState<Record<string, Terminais>>({})
+  // A janela é destruída ao ir para a bandeja; a aba escolhida precisa sobreviver a isso.
+  const [escolhida, setEscolhida] = useState(() => localStorage.getItem('aba') ?? TODOS)
   const [cardEmFoco, setCardEmFoco] = useState<string | null>(null)
   const [dialogo, setDialogo] = useState<Aberto | null>(null)
 
@@ -36,8 +48,27 @@ export function App({ central }: { central: Central }) {
 
   const cards = estado?.cards ?? []
   const porId = new Map(cards.map((card) => [card.id, card]))
+  const projetos = agrupar(cards)
+  const aba = projetos.length > 1 && projetos.some(([projeto]) => projeto === escolhida) ? escolhida : TODOS
+  const naAba = aba === TODOS ? projetos : projetos.filter(([projeto]) => projeto === aba)
+  const terminais = porAba[aba] ?? NENHUM
+  const setTerminais = (mudar: (atual: Terminais) => Terminais, em = aba) => setPorAba((todas) => ({ ...todas, [em]: mudar(todas[em] ?? NENHUM) }))
   const abertos = terminais.abertos.filter((id) => porId.has(id))
   const destaque = porId.get(cardEmFoco ?? terminais.focado ?? '')
+
+  function escolher(projeto: string) {
+    localStorage.setItem('aba', projeto)
+    setEscolhida(projeto)
+  }
+
+  function trocarDeAba(projeto: string) {
+    if (projeto === aba) return
+    setTerminais(({ abertos: antes, focado, vez }) => {
+      const abertos = antes.filter((id) => !FECHADOS.includes(porId.get(id)?.atividade ?? 'dormindo'))
+      return { abertos, focado: focado && abertos.includes(focado) ? focado : (abertos.at(-1) ?? null), vez }
+    }, projeto)
+    escolher(projeto)
+  }
 
   function abrir(id: string, aoLado: boolean) {
     const jaAberto = abertos.includes(id)
@@ -71,6 +102,27 @@ export function App({ central }: { central: Central }) {
 
   return (
     <div className="app">
+      {projetos.length > 1 && (
+        <div className="abas" role="group" aria-label="Projetos">
+          {[[TODOS, cards] as const, ...projetos].map(([projeto, doProjeto]) => {
+            const chamado = chamadoDoTopo(doProjeto)
+            const nome = projeto || 'Todos'
+            return (
+              <button
+                key={projeto}
+                type="button"
+                aria-pressed={projeto === aba}
+                aria-label={chamado ? `${nome}, ${chamado}` : nome}
+                title={chamado || undefined}
+                onClick={() => trocarDeAba(projeto)}
+              >
+                {nome}
+                {projeto && chamado && <span className="marca">{parseInt(chamado)}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
       <nav aria-label="Chats">
         <div className="topo">
           <button type="button" className="principal" onClick={() => setDialogo({ tipo: 'novo' })}>
@@ -83,9 +135,9 @@ export function App({ central }: { central: Central }) {
             {chamadoDoTopo(cards)}
           </p>
         </div>
-        {agrupar(cards).map(([projeto, doProjeto]) => (
+        {naAba.map(([projeto, doProjeto]) => (
           <section key={projeto} aria-label={projeto}>
-            <h2>{projeto}</h2>
+            {aba === TODOS && <h2>{projeto}</h2>}
             <ul>
               {doProjeto.map((card) => (
                 <Cartao
@@ -147,10 +199,13 @@ export function App({ central }: { central: Central }) {
         <NovoChat
           {...comum}
           central={central}
-          aoCriar={(id) => {
+          pastaInicial={aba === TODOS ? '' : naAba[0]![1][0]!.pasta}
+          aoCriar={(id, pasta) => {
             setDialogo(null)
+            const destino = aba === TODOS ? TODOS : nomeDaPasta(pasta)
+            if (destino !== aba) escolher(destino)
             // O card novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
-            setTerminais(({ vez }) => ({ abertos: [...abertos.slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }))
+            setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
           }}
         />
       )}
