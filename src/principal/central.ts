@@ -105,14 +105,21 @@ export class CentralDeChats {
     void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
     this.vigia = setInterval(() => this.confereSessoes(), 2_000)
-    this.mudou()
     const fila = quemAcordar(banco.listarCards(), banco.mensagensEsperando())
+    // Senão quem espera a vez apareceria entre os antigos até abrir.
+    for (const { id } of fila) this.vivo(id).atividade = 'iniciando'
+    this.mudou()
     await Promise.all(
       Array.from({ length: INICIOS_JUNTOS }, async () => {
         for (let card = fila.shift(); card && !this.fechando; card = fila.shift()) {
           // A fila é de quando o app subiu; a pessoa pode ter apagado, pausado ou posto o card para dormir desde então.
           const agora = banco.obterCard(card.id)
-          if (!agora || quemAcordar([agora], banco.mensagensEsperando()).length === 0) continue
+          if (!agora) continue
+          if (quemAcordar([agora], banco.mensagensEsperando()).length === 0) {
+            // O motivo de acordar pode ter sumido, como a mensagem de um chat desligado.
+            await this.dormir(card.id)
+            continue
+          }
           await this.acordar(card.id).catch(() => undefined)
           await this.esperaInicio(card.id)
         }
@@ -659,7 +666,8 @@ export class CentralDeChats {
     const vivo = this.vivos.get(id)
     if (!vivo || !this.o.banco.obterCard(id) || vivo.apagando || vivo.entrega || !this.o.banco.mensagensEsperando().get(id)) return
     if (!vivo.terminal) {
-      if (vivo.atividade === 'dormindo') void this.acordar(id).catch(() => undefined)
+      // O que ainda espera a vez na subida passa na frente.
+      if (vivo.atividade === 'dormindo' || vivo.atividade === 'iniciando') void this.acordar(id).catch(() => undefined)
       return
     }
     if (Date.now() - vivo.paradoDesde < ASSENTA_MS - 100) return
