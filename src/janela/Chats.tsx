@@ -19,10 +19,11 @@ interface Props {
   aoFocar: (id: string | null) => void
   aoAbrir: (id: string, aoLado: boolean) => void
   aoCriar: () => void
+  aoLimpar: () => void
   pedir: (tipo: PedidoDoChat, id: string) => void
 }
 
-export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, pedir }: Props) {
+export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, aoLimpar, pedir }: Props) {
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const daVez = cards.filter((card) => !ehAntigo(card))
@@ -114,6 +115,11 @@ export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar
               <Icone desenho={mostraAntigos ? 'aberto' : 'mostrar'} />
               Old chats <small>{antigos.length}</small>
             </button>
+            {mostraAntigos && (
+              <button type="button" aria-label="Clean up old chats" onClick={aoLimpar}>
+                Clean up...
+              </button>
+            )}
           </div>
           {mostraAntigos && (
             <ul>

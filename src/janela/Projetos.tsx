@@ -30,12 +30,13 @@ interface Props {
   aoMover: (levado: string, lugar: string) => void
   aoCriar: () => void
   pedir: (tipo: 'renomear-projeto' | 'apagar-projeto', projeto: string) => void
+  aoLimpar: () => void
   aoConfigurar: () => void
   aoAtualizar: () => void
 }
 
 export function Projetos(p: Props) {
-  const { abertos, antigos, atual, encolhida, uso, atualizacao, aoEncolher, aoEscolher, aoReabrir, aoFechar, aoMover, aoCriar, pedir, aoConfigurar, aoAtualizar } = p
+  const { abertos, antigos, atual, encolhida, uso, atualizacao, aoEncolher, aoEscolher, aoReabrir, aoFechar, aoMover, aoCriar, pedir, aoLimpar, aoConfigurar, aoAtualizar } = p
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const curtos = siglas(abertos.map(({ nome }) => nome))
@@ -128,6 +129,11 @@ export function Projetos(p: Props) {
               <Icone desenho={mostraAntigos ? 'aberto' : 'mostrar'} />
               Old projects <small>{antigos.length}</small>
             </button>
+            {mostraAntigos && (
+              <button type="button" aria-label="Clean up old projects" onClick={aoLimpar}>
+                Clean up...
+              </button>
+            )}
           </div>
           {mostraAntigos && (
             <ul>

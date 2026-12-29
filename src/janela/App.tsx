@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Abas, CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
-import { chamadosPrimeiro, mesmaPasta, nomeDaPasta } from '../nucleo/regras'
+import { chamadosPrimeiro, ehAntigo, maisRecente, mesmaPasta, nomeDaPasta, ultimaAbertura } from '../nucleo/regras'
 import { Chats } from './Chats'
-import { Apagar, Atualizar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
+import { Apagar, Atualizar, Configuracoes, Ligar, Limpar, NovoChat, NovoProjeto, Renomear, type Tentar } from './Dialogos'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
 import { Projetos, TODOS, type Projeto } from './Projetos'
 import { Terminal } from './Terminal'
-import { agrupar, andamento, MAXIMO_DE_TERMINAIS, precisam, quemAbrir, textoDoErro, textoImportados } from './textos'
+import { agrupar, andamento, MAXIMO_DE_TERMINAIS, precisam, quandoAbriu, quantosChats, quemAbrir, textoDoErro, textoImportados } from './textos'
 
-type Aberto = { tipo: 'config' | 'atualizar' } | { tipo: 'novo'; pasta?: string } | { tipo: 'renomear-projeto' | 'apagar-projeto'; projeto: string } | { tipo: PedidoDoChat; id: string }
+type Aberto = { tipo: 'config' | 'atualizar' | 'novo' | 'limpar-chats' | 'limpar-projetos' } | { tipo: 'novo-projeto'; pasta: string } | { tipo: 'renomear-projeto' | 'apagar-projeto'; projeto: string } | { tipo: PedidoDoChat; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -89,7 +89,7 @@ export function App({ central }: { central: Central }) {
     const pasta = await central.escolherPasta()
     if (!pasta) return
     const existente = cards.find((card) => mesmaPasta(card.pasta, pasta))
-    if (!existente) return setDialogo({ tipo: 'novo', pasta })
+    if (!existente) return setDialogo({ tipo: 'novo-projeto', pasta })
     await reabrir(nomeDaPasta(existente.pasta))
   }
 
@@ -117,8 +117,20 @@ export function App({ central }: { central: Central }) {
     await central.configurar({ abas: { ...estado?.abas, ...Object.fromEntries(posicoes) } })
   }
 
-  /** Sem isto, um projeto novo na mesma pasta herdaria o nome do apagado e nasceria fechado. */
-  const esquecerAba = (projeto: string) => central.configurar({ abas: Object.fromEntries(Object.entries(estado?.abas ?? {}).filter(([outro]) => outro !== projeto)) })
+  async function apagarChats(ids: string[], comConversa: boolean) {
+    const respostas = await Promise.allSettled(ids.map((id) => central.apagarCard(id, comConversa)))
+    const falha = respostas.find((resposta) => resposta.status === 'rejected')
+    if (falha) throw falha.reason
+  }
+
+  async function apagarProjetos(ids: string[], comConversa: boolean) {
+    const respostas = await Promise.allSettled(ids.map((id) => apagarChats(projetos.find((projeto) => projeto.id === id)?.cards.map((card) => card.id) ?? [], comConversa)))
+    const apagados = ids.filter((_, i) => respostas[i]!.status === 'fulfilled')
+    // Sem isto, um projeto novo na mesma pasta herdaria o nome do apagado e nasceria fechado.
+    if (apagados.length) await central.configurar({ abas: Object.fromEntries(Object.entries(estado?.abas ?? {}).filter(([projeto]) => !apagados.includes(projeto))) })
+    const falha = respostas.find((resposta) => resposta.status === 'rejected')
+    if (falha) throw falha.reason
+  }
 
   function trocarDeProjeto(projeto: string) {
     if (projeto === aba) return
@@ -145,6 +157,15 @@ export function App({ central }: { central: Central }) {
     })
   }
 
+  function criou(id: string, pasta: string, destino: string) {
+    setDialogo(null)
+    if (destino !== aba) escolher(destino)
+    const projeto = nomeDaPasta(pasta)
+    if (estado?.abas?.[projeto]?.fechada) void tentar(() => mudarAba(projeto, { fechada: false }))
+    // O chat novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
+    setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
+  }
+
   function fechar(id: string) {
     const resto = abertos.filter((a) => a !== id)
     setTerminais(({ focado, vez }) => ({ abertos: resto, focado: focado === id ? (resto.at(-1) ?? null) : focado, vez }))
@@ -159,7 +180,11 @@ export function App({ central }: { central: Central }) {
     </div>
   )
   const comum = { aviso, tentar, aoFechar: () => setDialogo(null) }
-  const doDialogo = dialogo && 'id' in dialogo ? porId.get(dialogo.id) : undefined
+  const chatDoDialogo = dialogo && 'id' in dialogo ? porId.get(dialogo.id) : undefined
+  const projetoDoDialogo = dialogo && 'projeto' in dialogo ? projetos.find(({ id }) => id === dialogo.projeto) : undefined
+  // O chat novo nasce junto do que está em foco; só em All, e sem foco, a pessoa escolhe o projeto.
+  const vizinho = porId.get(focado ?? '') ?? atual?.cards[0]
+  const ondeCriar = (vizinho ? [vizinho] : (comAba.length ? comAba : projetos).map((projeto) => projeto.cards[0]!)).map((card) => ({ nome: projetoDe(card).nome, pasta: card.pasta }))
 
   return (
     <div className="app">
@@ -181,6 +206,7 @@ export function App({ central }: { central: Central }) {
         aoMover={(levado, lugar) => tentar(() => moverProjeto(levado, lugar))}
         aoCriar={() => tentar(novoProjeto)}
         pedir={(tipo, projeto) => pedir({ tipo, projeto })}
+        aoLimpar={() => pedir({ tipo: 'limpar-projetos' })}
         aoConfigurar={() => pedir({ tipo: 'config' })}
         aoAtualizar={() => pedir({ tipo: 'atualizar' })}
       />
@@ -198,6 +224,7 @@ export function App({ central }: { central: Central }) {
           aoFocar={setChatEmFoco}
           aoAbrir={abrir}
           aoCriar={() => pedir({ tipo: 'novo' })}
+          aoLimpar={() => pedir({ tipo: 'limpar-chats' })}
           pedir={(tipo, id) => pedir({ tipo, id })}
         />
       )}
@@ -234,50 +261,56 @@ export function App({ central }: { central: Central }) {
           </div>
         )}
       </main>
-      {dialogo?.tipo === 'novo' && (
-        <NovoChat
-          {...comum}
-          central={central}
-          pastaInicial={dialogo.pasta ?? (porId.get(focado ?? '') ?? atual?.cards[0])?.pasta ?? ''}
-          projetoNovo={dialogo.pasta !== undefined}
-          aoCriar={(id, pasta) => {
-            setDialogo(null)
-            const destino = !atual && !dialogo.pasta ? TODOS : nomeDaPasta(pasta)
-            if (destino !== aba) {
-              escolher(destino)
-              if (projetos.find(({ id }) => id === destino)?.fechado) void tentar(() => mudarAba(destino, { fechada: false }))
-            }
-            // O card novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
-            setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
-          }}
-        />
-      )}
+      {dialogo?.tipo === 'novo' && <NovoChat {...comum} central={central} projetos={ondeCriar} aoCriar={(id, pasta) => criou(id, pasta, atual ? nomeDaPasta(pasta) : TODOS)} />}
+      {dialogo?.tipo === 'novo-projeto' && <NovoProjeto {...comum} central={central} pastaInicial={dialogo.pasta} aoCriar={(id, pasta) => criou(id, pasta, nomeDaPasta(pasta))} />}
       {dialogo?.tipo === 'config' && estado && <Configuracoes {...comum} estado={estado} central={central} />}
-      {dialogo?.tipo === 'renomear-projeto' && (
-        <Renomear {...comum} titulo="Rename project" atual={projetos.find(({ id }) => id === dialogo.projeto)?.nome ?? ''} aoSalvar={(nome) => mudarAba(dialogo.projeto, { nome })} />
+      {dialogo?.tipo === 'atualizar' && estado?.atualizacao && <Atualizar {...comum} central={central} versao={estado.atualizacao} cards={cards} />}
+      {projetoDoDialogo && dialogo?.tipo === 'renomear-projeto' && (
+        <Renomear {...comum} titulo="Rename project" atual={projetoDoDialogo.nome} aoSalvar={(nome) => mudarAba(projetoDoDialogo.id, { nome })} />
       )}
-      {doDialogo && dialogo?.tipo === 'renomear' && (
-        <Renomear {...comum} titulo={`Renomear ${doDialogo.nome}`} atual={doDialogo.nome} aoSalvar={(nome) => central.mudarCard(doDialogo.id, { nome })} />
-      )}
-      {dialogo?.tipo === 'atualizar' && estado?.atualizacao && (
-        <Atualizar {...comum} central={central} versao={estado.atualizacao} trabalhando={cards.filter((card) => card.atividade === 'trabalhando').length} />
-      )}
-      {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} nome={doDialogo.nome} cards={[doDialogo]} central={central} />}
-      {dialogo?.tipo === 'apagar-projeto' && (
+      {projetoDoDialogo && dialogo?.tipo === 'apagar-projeto' && (
         <Apagar
           {...comum}
-          nome={`o projeto ${projetos.find(({ id }) => id === dialogo.projeto)?.nome ?? ''}`}
-          cards={projetos.find(({ id }) => id === dialogo.projeto)?.cards ?? []}
-          central={central}
-          aoApagar={() => esquecerAba(dialogo.projeto)}
+          titulo={`Delete the ${projetoDoDialogo.nome} project?`}
+          cards={projetoDoDialogo.cards}
+          aoApagar={(comConversa) => apagarProjetos([projetoDoDialogo.id], comConversa)}
         />
       )}
-      {doDialogo && dialogo?.tipo === 'ligar' && (
+      {chatDoDialogo && dialogo?.tipo === 'renomear' && (
+        <Renomear {...comum} titulo={`Rename ${chatDoDialogo.nome}`} atual={chatDoDialogo.nome} aoSalvar={(nome) => central.mudarCard(chatDoDialogo.id, { nome })} />
+      )}
+      {chatDoDialogo && dialogo?.tipo === 'apagar' && (
+        <Apagar {...comum} titulo={`Delete ${chatDoDialogo.nome}?`} cards={[chatDoDialogo]} aoApagar={(comConversa) => apagarChats([chatDoDialogo.id], comConversa)} />
+      )}
+      {chatDoDialogo && dialogo?.tipo === 'ligar' && (
         <Ligar
           {...comum}
-          card={doDialogo}
+          card={chatDoDialogo}
           central={central}
-          outros={cards.filter((c) => c.id !== doDialogo.id && !doDialogo.ligadoA.includes(c.id) && mesmaPasta(c.pasta, doDialogo.pasta))}
+          outros={cards.filter((c) => c.id !== chatDoDialogo.id && !chatDoDialogo.ligadoA.includes(c.id) && mesmaPasta(c.pasta, chatDoDialogo.pasta))}
+        />
+      )}
+      {dialogo?.tipo === 'limpar-chats' && (
+        <Limpar
+          {...comum}
+          oQue="chats"
+          itens={naLista
+            .filter(ehAntigo)
+            .sort(maisRecente)
+            .map((card) => ({ id: card.id, nome: card.nome, cards: [card], detalhe: [!atual && projetoDe(card).nome, quandoAbriu(card.abertoEm)].filter(Boolean).join(', ') }))}
+          aoApagar={apagarChats}
+        />
+      )}
+      {dialogo?.tipo === 'limpar-projetos' && (
+        <Limpar
+          {...comum}
+          oQue="projects"
+          itens={projetos
+            .filter(({ fechado }) => fechado)
+            .map((projeto) => ({ ...projeto, abertoEm: ultimaAbertura(projeto.cards) }))
+            .sort(maisRecente)
+            .map(({ id, nome, cards, abertoEm }) => ({ id, nome, cards, detalhe: [quantosChats(cards.length), quandoAbriu(abertoEm)].filter(Boolean).join(', ') }))}
+          aoApagar={apagarProjetos}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { App } from './App'
@@ -258,4 +258,132 @@ it('nenhuma animação é sem fim, e não há mais modo claro', () => {
   const estilo = readFileSync('src/janela/estilo.css', 'utf8')
   expect(estilo).not.toContain('infinite')
   expect(estilo).not.toContain('prefers-color-scheme')
+})
+
+const dialogo = () => screen.getByRole('dialog')
+const escrever = (rotulo: string, value: string) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } })
+const criado = (nome: string, projeto: string) => ({ nome, pasta: `C:\\projetos\\${projeto}`, modelo: null, modoPermissao: 'auto', sessaoId: null })
+
+it('o chat novo pede só o nome e nasce no projeto; em All sem chat em foco, a pessoa escolhe entre os abertos', async () => {
+  const { central } = centralDeMentira(variados(), { abas: { horta: { fechada: true } } })
+  central.estado.mockResolvedValue({ ...(await central.estado()), cards: [...variados(), card('9', 'x', 'horta')] })
+  render(<App central={central} />)
+  await clicar('New chat')
+  expect([...screen.getByLabelText<HTMLSelectElement>('Project').options].map((o) => o.text)).toEqual(['loja', 'blog'])
+  escrever('Name', 'Capa')
+  escrever('Project', 'C:\\projetos\\blog')
+  await clicar('Create')
+  expect(central.criarCard).toHaveBeenLastCalledWith(criado('Capa', 'blog'))
+  expect((await botao('All, 1 needs you')).getAttribute('aria-pressed')).toBe('true')
+
+  await clicar('api')
+  await clicar('New chat')
+  expect(screen.queryByLabelText('Project')).toBeNull()
+  expect(dialogo().textContent).toContain('In loja, with the default model and automatic mode.')
+  escrever('Name', 'Frete')
+  await clicar('Create')
+  expect(central.criarCard).toHaveBeenLastCalledWith(criado('Frete', 'loja'))
+})
+
+it('New project pede a pasta: a que já tem chat só abre o projeto, mesmo fechado', async () => {
+  const { central, agora } = centralDeMentira(variados(), { abas: { blog: { fechada: true } } })
+  render(<App central={central} />)
+  await botao('api')
+  await clicar('New project')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  central.escolherPasta.mockResolvedValueOnce('c:/projetos/blog/')
+  await clicar('New project')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(agora().abas).toEqual({ blog: { fechada: false } })
+  expect((await botao('blog')).getAttribute('aria-pressed')).toBe('true')
+  central.escolherPasta.mockResolvedValueOnce('C:\\projetos\\horta')
+  await clicar('New project')
+  expect(document.activeElement).toBe(screen.getByLabelText('First chat name'))
+  escrever('First chat name', 'Mudas')
+  await clicar('Create')
+  expect(central.criarCard).toHaveBeenCalledExactlyOnceWith(criado('Mudas', 'horta'))
+})
+
+const comAntigos = () => [
+  card('1', 'api', 'loja', { atividade: 'trabalhando' }),
+  card('2', 'cupons', 'loja', { atividade: 'dormindo', abertoEm: 3000 }),
+  card('3', 'frete', 'loja', { atividade: 'dormindo', abertoEm: 2000 }),
+  card('4', 'faixa', 'loja', { atividade: 'pausado', abertoEm: 1000 }),
+]
+
+it('Clean up apaga só os marcados, e a conversa só quando a pessoa marca, a cada vez', async () => {
+  const { central } = centralDeMentira(comAntigos())
+  render(<App central={central} />)
+  await clicar(/^Old chats/)
+  await clicar('Clean up old chats')
+  expect([...dialogo().querySelectorAll('.limpeza .nome')].map((n) => n.textContent)).toEqual(['cupons', 'frete', 'faixa'])
+  expect([...dialogo().querySelectorAll('input')].some((caixa) => caixa.checked)).toBe(false)
+  expect((await botao('Delete', dialogo())).disabled).toBe(true)
+  fireEvent.click(within(dialogo()).getByLabelText(/^frete/))
+  fireEvent.click(within(dialogo()).getByLabelText(/^faixa/))
+  await clicar('Delete 2', dialogo())
+  expect(central.apagarCard.mock.calls).toEqual([['3', false], ['4', false]])
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  await clicar('Clean up old chats')
+  fireEvent.click(screen.getByLabelText('Select all'))
+  const conversa = screen.getByLabelText<HTMLInputElement>('Also delete the Claude conversations')
+  expect(conversa.checked).toBe(false)
+  fireEvent.click(conversa)
+  await clicar('Delete 3 permanently', dialogo())
+  expect(central.apagarCard.mock.calls.slice(2)).toEqual([['2', true], ['3', true], ['4', true]])
+})
+
+it('o chat que acorda com o Clean up aberto não é apagado', async () => {
+  const cards = comAntigos()
+  const { central, muda } = centralDeMentira(cards)
+  render(<App central={central} />)
+  await clicar(/^Old chats/)
+  await clicar('Clean up old chats')
+  fireEvent.click(screen.getByLabelText('Select all'))
+  muda({ cards: cards.map((c) => (c.id === '2' ? { ...c, atividade: 'iniciando' as const } : c)) })
+  await clicar('Delete 2', dialogo())
+  expect(central.apagarCard.mock.calls.map(([id]) => id)).toEqual(['3', '4'])
+})
+
+it('limpar projetos esquece só os que foram apagados inteiros, e mostra o erro dos outros', async () => {
+  const abas = { loja: { posicao: 0 }, blog: { nome: 'Diário', fechada: true }, horta: { fechada: true } }
+  const cards = [card('1', 'api', 'loja'), card('2', 'site', 'blog', { abertoEm: 9 }), card('3', 'post', 'blog'), card('4', 'mudas', 'horta', { atividade: 'trabalhando' })]
+  const { central, agora } = centralDeMentira(cards, { abas })
+  central.apagarCard.mockImplementation(async (id) => {
+    if (id === '4') throw new Error('open in another program')
+  })
+  render(<App central={central} />)
+  await clicar(/^Old projects/)
+  await clicar('Clean up old projects')
+  expect([...dialogo().querySelectorAll('.limpeza .nome')].map((n) => n.textContent)).toEqual(['Diário', 'horta'])
+  fireEvent.click(screen.getByLabelText('Select all'))
+  expect(dialogo().textContent).toContain('3 chats in these 2 projects will be removed')
+  expect(dialogo().textContent).toContain('1 chat is working and will be interrupted.')
+  await clicar('Delete 2', dialogo())
+  expect(central.apagarCard.mock.calls.map(([id]) => id)).toEqual(['2', '3', '4'])
+  expect(agora().abas).toEqual({ loja: { posicao: 0 }, horta: { fechada: true } })
+  expect(dialogo().textContent).toContain('open in another program')
+})
+
+it('apagar um projeto conta os antigos e quem será interrompido', async () => {
+  const { central } = centralDeMentira(comAntigos())
+  render(<App central={central} />)
+  await clicar('Delete project')
+  expect(document.activeElement).toBe(await botao('Cancel', dialogo()))
+  expect(dialogo().textContent).toContain('All 4 chats, including 3 old ones, and their links are removed from here.')
+  expect(dialogo().textContent).toContain('1 chat is working and will be interrupted.')
+  await clicar('Delete', dialogo())
+  expect(central.apagarCard.mock.calls).toEqual([['1', false], ['2', false], ['3', false], ['4', false]])
+})
+
+it('ligar oferece só a mesma pasta, com os antigos à parte', async () => {
+  const cards = [...comAntigos(), card('5', 'tela', 'loja'), card('6', 'de fora', 'blog')]
+  const { central } = centralDeMentira(cards)
+  render(<App central={central} />)
+  await clicar('api')
+  await clicar('Link api to...')
+  expect([...dialogo().querySelectorAll('ul')].map((ul) => [...ul.querySelectorAll('button')].map((b) => b.textContent))).toEqual([['tela'], ['cupons', 'frete', 'faixa']])
+  await clicar('frete', dialogo())
+  expect(central.ligar).toHaveBeenCalledExactlyOnceWith('1', '3')
 })

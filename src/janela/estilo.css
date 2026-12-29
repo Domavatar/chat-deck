@@ -419,7 +419,7 @@ button.perigo {
   color: var(--fraco);
 }
 
-.uso strong {
+:is(.uso, dialog) strong {
   font-weight: 600;
 }
 
@@ -958,9 +958,38 @@ dialog button.perigo {
   margin-top: 6px;
 }
 
+.linha p {
+  align-self: center;
+}
+
+.fraco {
+  color: var(--fraco);
+}
+
+.limpeza {
+  overflow-y: auto;
+  min-height: 60px;
+  max-height: 40vh;
+  padding: 4px 0;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+}
+
+.limpeza .marcar {
+  padding: 0 10px;
+}
+
+.limpeza .nome {
+  flex: 1;
+}
+
+.escolhas {
+  display: grid;
+  gap: 4px;
+}
+
 .escolhas button {
   width: 100%;
-  margin-bottom: 4px;
   padding: 6px 10px;
   text-align: left;
 }
