@@ -4,6 +4,8 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { idSchema } from '../nucleo/contratos'
 
+// O fim quase sempre basta, e há conversa de mais de 100 MB: a leitura só cresce quando falta.
+const PRIMEIRA_LEITURA = 256 * 1024
 const TETO_DE_LEITURA = 4 * 1024 * 1024
 const TETO_DA_CONVERSA = 60_000
 const TETO_DA_FRASE = 140
@@ -30,21 +32,22 @@ interface Fala {
   partes: string[]
 }
 
-async function lerFim(caminho: string): Promise<string> {
+/** As linhas inteiras do fim do arquivo. `tudo`: não há nada antes delas. */
+async function lerFim(caminho: string, teto: number): Promise<{ texto: string; tudo: boolean }> {
   let arquivo
   try {
     arquivo = await open(caminho, 'r')
   } catch (erro) {
     // O Claude só cria o arquivo na primeira mensagem.
-    if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return { texto: '', tudo: true }
     throw erro
   }
   try {
     const { size } = await arquivo.stat()
-    const inicio = Math.max(0, size - TETO_DE_LEITURA)
+    const inicio = Math.max(0, size - teto)
     const { buffer, bytesRead } = await arquivo.read({ buffer: Buffer.alloc(size - inicio), position: inicio })
     const texto = buffer.toString('utf8', 0, bytesRead)
-    return inicio > 0 ? texto.slice(texto.indexOf('\n') + 1) : texto
+    return inicio > 0 ? { texto: texto.slice(texto.indexOf('\n') + 1), tudo: false } : { texto, tudo: true }
   } finally {
     await arquivo.close()
   }
@@ -73,9 +76,9 @@ function interpretar(linha: string): Fala | null {
   return partes.length ? { autor: lida.type, texto: textos.join('\n'), partes } : null
 }
 
-async function lerFalas(caminho: string): Promise<Fala[]> {
+function interpretarFalas(texto: string): Fala[] {
   const falas: Fala[] = []
-  for (const linha of (await lerFim(caminho)).split('\n')) {
+  for (const linha of texto.split('\n')) {
     const fala = interpretar(linha)
     if (!fala) continue
     const anterior = falas.at(-1)
@@ -88,10 +91,23 @@ async function lerFalas(caminho: string): Promise<Fala[]> {
   return falas
 }
 
+async function lerFalas(caminho: string, basta: (falas: Fala[]) => boolean): Promise<Fala[]> {
+  for (let teto = PRIMEIRA_LEITURA; ; teto *= 4) {
+    const { texto, tudo } = await lerFim(caminho, teto)
+    const falas = interpretarFalas(texto)
+    if (tudo || teto >= TETO_DE_LEITURA || basta(falas)) return falas
+  }
+}
+
+export async function temConversa(caminho: string): Promise<boolean> {
+  return (await lerFalas(caminho, (falas) => falas.length > 0)).length > 0
+}
+
 /** As últimas `quantas` mensagens. Passando do teto, o que sai é o começo. */
 export async function lerConversa(caminho: string, quantas: number): Promise<string> {
   if (!(quantas > 0)) return ''
-  return (await lerFalas(caminho))
+  // Uma a mais prova que a primeira das pedidas não veio cortada.
+  return (await lerFalas(caminho, (falas) => falas.length > quantas))
     .slice(-quantas)
     .map(({ autor, partes }) => `${autor === 'user' ? 'Pessoa' : 'Claude'}:\n${partes.join('\n')}`)
     .join('\n\n')
@@ -100,7 +116,8 @@ export async function lerConversa(caminho: string, quantas: number): Promise<str
 
 /** A última linha com palavras que o Claude escreveu, para o card. */
 export async function ultimaFrase(caminho: string): Promise<string> {
-  return fraseDe((await lerFalas(caminho)).findLast((fala) => fala.autor === 'assistant' && fala.texto)?.texto ?? '')
+  const doClaude = (fala: Fala) => fala.autor === 'assistant' && fala.texto !== ''
+  return fraseDe((await lerFalas(caminho, (falas) => falas.some(doClaude))).findLast(doClaude)?.texto ?? '')
 }
 
 export function fraseDe(texto: string): string {
@@ -128,12 +145,16 @@ export async function pastaDaConversa(caminho: string): Promise<string | null> {
   }
 }
 
-export async function acharTranscricao(sessaoId: string, pastaDoClaude: string): Promise<string | null> {
+const ehArquivo = async (caminho: string) => (await stat(caminho).catch(() => null))?.isFile() ?? false
+
+/** `gravado` é onde a conversa estava da última vez, e evita procurar em todos os projetos. */
+export async function acharTranscricao(sessaoId: string, pastaDoClaude: string, gravado: string | null = null): Promise<string | null> {
   if (!idSchema.safeParse(sessaoId).success) return null
+  if (gravado && (await ehArquivo(gravado))) return gravado
   const projetos = join(pastaDoClaude, 'projects')
   for (const projeto of await readdir(projetos).catch(() => [])) {
     const caminho = join(projetos, projeto, `${sessaoId}.jsonl`)
-    if ((await stat(caminho).catch(() => null))?.isFile()) return caminho
+    if (await ehArquivo(caminho)) return caminho
   }
   return null
 }

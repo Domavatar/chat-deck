@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
@@ -347,6 +348,29 @@ it('a aba mostra que há chat rodando e que há chat terminado', async () => {
   expect((await screen.findByRole('button', { name: 'loja, 1 chat rodando' })).querySelector('.rodando')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'blog, 1 chat terminou' }).querySelector('.terminou')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Todos' }).querySelector('.bola')).toBeNull()
+})
+
+it('a bola pisca de novo quando o chat volta a trabalhar, e nenhuma animação é sem fim', async () => {
+  const [api, site] = deDoisProjetos()
+  const { central } = centralDeMentira([{ ...api!, atividade: 'trabalhando' }, site!])
+  const { container } = render(<App central={central} />)
+  await screen.findByRole('button', { name: 'loja, 1 chat rodando' })
+  const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
+  const muda = (atividade: CardNaTela['atividade'], ultimaFrase = '') =>
+    act(() => avisar({ cards: [{ ...api!, atividade, ultimaFrase }, site!], iniciaComWindows: false, minutosParaDormir: 30 }))
+  const bola = () => container.querySelector('.bola.rodando')
+  const primeira = bola()
+  muda('trabalhando', 'andou')
+  expect(bola()).toBe(primeira)
+  muda('parado')
+  expect(bola()).toBeNull()
+  muda('trabalhando')
+  // Só um elemento novo recomeça a animação do CSS.
+  expect(bola()).toBeTruthy()
+  expect(bola()).not.toBe(primeira)
+  const animacoes = readFileSync('src/janela/estilo.css', 'utf8').match(/animation:.*/g)
+  expect(animacoes).toContain('animation: piscar 1.2s ease-in-out 3;')
+  expect(animacoes!.join()).not.toContain('infinite')
 })
 
 it('avisa da versão nova e só atualiza depois de confirmar', async () => {

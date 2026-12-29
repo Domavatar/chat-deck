@@ -5,11 +5,12 @@ import { abrirCanal, RecusaDoCanal, type Canal, type PedidoDeChat } from '../cla
 import { ambienteDoClaude, argumentosDoClaude } from '../claude/comando'
 import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa, statusDaSessao } from '../claude/importacao'
 import { abrirTerminal, type Terminal } from '../claude/terminal'
-import { acharTranscricao, fraseDe, lerConversa, pastaDaConversa, ultimaFrase } from '../claude/transcricao'
+import { acharTranscricao, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
 import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
+import { juntarSaida, type SaidaJunta } from './saida'
 
 const CONFIRMA_ENTREGA_MS = 20_000
 /** Com a CPU cheia, o console do Windows já levou 31 s para passar 400 caracteres; colar de novo antes disso duplicaria. */
@@ -45,6 +46,7 @@ interface Vivo {
   terminou: boolean
   apagando: boolean
   naTela: boolean
+  saida: SaidaJunta | null
   tamanho: [colunas: number, linhas: number]
   parar: (() => void) | null
   entrega: { id: string; desde: number; reforcos: number } | null
@@ -100,10 +102,7 @@ export class CentralDeChats {
       },
     })
     banco.recuperar()
-    for (const card of banco.listarCards()) {
-      const vivo = this.vivo(card.id)
-      if (card.transcricao) vivo.frase = await ultimaFrase(card.transcricao).catch(() => '')
-    }
+    void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
     this.vigia = setInterval(() => this.confereSessoes(), 2_000)
     this.mudou()
@@ -118,6 +117,22 @@ export class CentralDeChats {
         }
       }),
     )
+  }
+
+  /** Em segundo plano: ler todas as conversas atrasava em segundos o primeiro chat da subida. */
+  private async lerFrases(): Promise<void> {
+    for (const { id, transcricao } of this.o.banco.listarCards()) {
+      if (!transcricao) continue
+      const frase = await ultimaFrase(transcricao).catch(() => '')
+      if (this.fechando) return
+      // A pessoa pode ter apagado o card durante a leitura.
+      if (!frase || !this.o.banco.obterCard(id)) continue
+      const vivo = this.vivo(id)
+      // O que já está no card chegou depois da subida, e é mais novo que o arquivo.
+      if (vivo.frase) continue
+      vivo.frase = frase
+      this.mudou()
+    }
   }
 
   /** Os turnos em curso ficam marcados no banco: é assim que a próxima subida sabe o que foi interrompido. */
@@ -260,12 +275,17 @@ export class CentralDeChats {
   /** O card pode ter sido apagado com o terminal na tela. */
   fecharTerminal(id: string): void {
     const vivo = this.vivos.get(id)
-    if (vivo) vivo.naTela = false
+    if (vivo) this.tiraDaTela(vivo)
   }
 
   /** A janela foi destruída: nenhum terminal está mais na tela. */
   janelaFechou(): void {
-    for (const vivo of this.vivos.values()) vivo.naTela = false
+    for (const vivo of this.vivos.values()) this.tiraDaTela(vivo)
+  }
+
+  private tiraDaTela(vivo: Vivo): void {
+    vivo.naTela = false
+    vivo.saida?.descartar()
   }
 
   escrever(id: string, dados: string): void {
@@ -322,6 +342,7 @@ export class CentralDeChats {
         terminou: false,
         apagando: false,
         naTela: false,
+        saida: null,
         tamanho: [120, 35],
         parar: null,
         entrega: null,
@@ -348,8 +369,8 @@ export class CentralDeChats {
         }
         throw new RecusaDoCanal('Essa conversa já está aberta em outro programa. Feche lá e tente de novo.')
       }
-      let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude)
-      if (transcricao && !(await lerConversa(transcricao, 1))) {
+      let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude, card.transcricao)
+      if (transcricao && !(await temConversa(transcricao))) {
         // Depois de um /clear o arquivo existe sem mensagem nenhuma, e o Claude se recusa a retomá-lo.
         transcricao = null
         sessaoId = randomUUID()
@@ -377,8 +398,10 @@ export class CentralDeChats {
       vivo.subagentes = 0
       vivo.emSegundoPlano = 0
       vivo.mexido = false
+      const saida = juntarSaida((dados) => this.o.aoReceberSaida(id, dados))
+      vivo.saida = saida
       const pararSaida = terminal.aoReceber((dados) => {
-        if (vivo.naTela) this.o.aoReceberSaida(id, dados)
+        if (vivo.naTela) saida.receber(dados)
       })
       const pararFim = terminal.aoEncerrar((codigo) => {
         this.soltaTerminal(id, vivo)
@@ -389,6 +412,7 @@ export class CentralDeChats {
       vivo.parar = () => {
         pararSaida()
         pararFim()
+        saida.soltar()
       }
     } catch (erro) {
       vivo.atividade = 'falhou'

@@ -24,15 +24,17 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Link do terminal abre no navegador (só http e https); o endereço aparece ao passar o mouse.
 - Atualização pela tela: `npm run instalador` entrega o instalador em `%APPDATA%\central-de-chats\atualizacao`, o app vê em até 30 s e mostra o botão. Só avisa se a versão do `package.json` subiu: subir a cada entrega.
 - O guia também manda testar no Docker, sem venv, e limpar só o que o chat criou.
+- Desempenho (medidas e propostas em `docs/planos/desempenho.md`): a bola pisca 3 vezes e fica acesa, os chats abrem sem esperar as últimas frases, a conversa é lida só pelo fim, a saída do terminal é juntada por até 16 ms (`src/principal/saida.ts`) e fechar o app usa um `taskkill` só. A pessoa decidiu manter o tempo de dormir em 30 minutos.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Versão 0.3.0 entregue pelo botão de atualizar em 29/12/2026, no PR de `feat/recolher-ligados`: conferir se o botão instala e se os chats voltam. Novos feedbacks se acumulam até a pessoa avisar que é hora de lançar. O chat "Desempenho da Central" pesquisa e mede (fase 1, sem mudar código) e grava em `docs/planos/desempenho.md`; as fatias dependem de confirmação.
+Versão 0.4.0 (desempenho) entregue pelo botão de atualizar em 29/12/2026, no PR de `feat/desempenho`, com `npm run check` (110) e E2E (22) passando: conferir se o botão instala e se os chats voltam. Depois de instalar, medir a subida e a CPU da janela no app de verdade.
 
-Piloto em curso com a versão 0.2.0, instalada em 29/12/2026 às 11:29. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
+A 0.3.0 está na `main` (PR 7) e instalada pelo botão de atualizar em 29/12/2026: 39 cards, 15 ligações, e voltaram os 21 chats ativos cuja pasta existe. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
 - Com a CPU em 100%, o `taskkill` leva 2 s sozinho e já passou de 20 s na disputa. O `encerrar` espera 9 s (eram 5) e segue; o teste da árvore ainda pode falhar com a máquina cheia. Trocar o método está com o chat de desempenho.
+- O teste que encerra vários terminais juntos derrubou o Node uma vez em 14 rodadas, com falha de segmentação. Suspeita, sem prova: o node-pty 1.1 mexe numa lista comum sem trava quando um terminal sai.
 - O nodeterm é BUSL-1.1: não copiar nem adaptar código dele.
 - Claude aberto de dentro do Git Bash não acha o Git Bash, e os hooks com sintaxe de sh bloqueiam as ferramentas. Abrir pelo ambiente do Windows.
 - `SessionStart` não chega por hook HTTP; usar hook de comando.
