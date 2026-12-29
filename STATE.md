@@ -28,7 +28,7 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Leva 0.4.0 (desempenho) pronta em `feat/desempenho`, só local, com `npm run check` passando (110 testes). Quando a pessoa avisar que é hora de lançar: E2E, versão 0.4.0 no `package.json`, push, PR e `npm run instalador`. Depois de instalar, medir a subida e a CPU da janela no app de verdade.
+Versão 0.4.0 (desempenho) entregue pelo botão de atualizar em 29/12/2026, no PR de `feat/desempenho`, com `npm run check` (110) e E2E (22) passando: conferir se o botão instala e se os chats voltam. Depois de instalar, medir a subida e a CPU da janela no app de verdade.
 
 A 0.3.0 está na `main` (PR 7) e instalada pelo botão de atualizar em 29/12/2026: 39 cards, 15 ligações, e voltaram os 21 chats ativos cuja pasta existe. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
