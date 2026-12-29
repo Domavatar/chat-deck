@@ -387,3 +387,13 @@ it('ligar oferece só a mesma pasta, com os antigos à parte', async () => {
   await clicar('frete', dialogo())
   expect(central.ligar).toHaveBeenCalledExactlyOnceWith('1', '3')
 })
+
+it('Old chats recolhido avisa que há ali um chat que terminou', async () => {
+  const cards = comAntigos().map((c) => (c.id === '3' ? { ...c, terminou: true } : c))
+  render(<App central={centralDeMentira(cards).central} />)
+  const cabecalho = await botao(/^Old chats/)
+  expect(cabecalho.textContent).toContain('1 finished')
+  await act(async () => void fireEvent.click(cabecalho))
+  expect(cabecalho.textContent).not.toContain('finished')
+  expect((await botao('frete')).textContent).toContain('Finished')
+})

@@ -4,7 +4,7 @@ import { ehAntigo, maisRecente } from '../nucleo/regras'
 import type { Tentar } from './Dialogos'
 import { Icone } from './Icone'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
-import { detalheDoAntigo, ESTADOS, estadoDe, textoEsperando } from './textos'
+import { andamento, detalheDoAntigo, ESTADOS, estadoDe, textoEsperando } from './textos'
 
 const ARRASTADO = 'application/x-card'
 
@@ -28,6 +28,7 @@ export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar
   const [sobre, setSobre] = useState<string | null>(null)
   const daVez = cards.filter((card) => !ehAntigo(card))
   const antigos = cards.filter(ehAntigo).sort(maisRecente)
+  const { terminaram } = andamento(antigos)
 
   const arrastavel = (card: CardNaTela) => ({
     draggable: true,
@@ -114,6 +115,8 @@ export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar
             <button type="button" className="abre-e-fecha" aria-expanded={mostraAntigos} onClick={() => setMostraAntigos(!mostraAntigos)}>
               <Icone desenho={mostraAntigos ? 'aberto' : 'mostrar'} />
               Old chats <small>{antigos.length}</small>
+              {/* Sem isto, a bola do projeto apontaria para um chat que não se vê. */}
+              {!mostraAntigos && terminaram > 0 && <small className="terminaram">{terminaram} finished</small>}
             </button>
             {mostraAntigos && (
               <button type="button" aria-label="Clean up old chats" onClick={aoLimpar}>

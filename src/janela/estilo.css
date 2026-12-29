@@ -484,6 +484,10 @@ button.perigo {
   font-size: 13px;
 }
 
+.abre-e-fecha .terminaram {
+  color: var(--ok);
+}
+
 .antigos ul {
   min-height: 0;
   max-height: 230px;
