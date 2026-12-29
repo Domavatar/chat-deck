@@ -3,7 +3,7 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, Tray } from 'electron'
 import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
 import { abrirBanco } from '../dados/banco'
@@ -13,6 +13,8 @@ import { criarPedidos } from './pedidos'
 
 // Sem GPU o app usa cerca de metade da memória (medido em 24/12/2026, docs/planos/app-de-chats.md).
 app.disableHardwareAcceleration()
+// Vale também para a barra de título e os diálogos do Windows.
+nativeTheme.themeSource = 'dark'
 
 const PAGINA = join(import.meta.dirname, '../renderer/index.html')
 const ICONE = join(app.getAppPath(), 'recursos/icone.png')
@@ -42,6 +44,8 @@ function mostrar(): void {
     minHeight: 400,
     title: 'Central de chats',
     icon: ICONE,
+    // Sem isto a janela abre branca por um instante.
+    backgroundColor: '#1b1d22',
     autoHideMenuBar: true,
     webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })

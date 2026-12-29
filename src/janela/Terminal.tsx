@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm } from '@xterm/xterm'
-import type { Central } from '../nucleo/contratos'
+import type { CardNaTela, Central } from '../nucleo/contratos'
+import { estadoDe } from './textos'
 
 // Abrir e fechar o mesmo card vão em fila: um fechar que ultrapassa um abrir lento deixaria o principal mandando saída.
 const filas = new Map<string, Promise<unknown>>()
@@ -14,18 +15,23 @@ function naFila<T>(id: string, pedido: () => Promise<T>): Promise<T> {
 
 interface Props {
   central: Central
-  id: string
-  nome: string
+  card: CardNaTela
+  projeto: string
+  ligados: CardNaTela[]
+  menu: ReactNode
   focado: boolean
-  /** Muda a cada clique no card, para o foco voltar ao terminal que já estava escolhido. */
+  /** Muda a cada clique no chat, para o foco voltar ao terminal que já estava escolhido. */
   vez: number
   aoFocar: () => void
   aoFechar: () => void
+  aoLigar: () => void
+  aoDesligar: (outro: string) => void
   aoSair: () => void
   aoFalhar: (erro: unknown) => void
 }
 
-export function Terminal({ central, id, nome, focado, vez, aoFocar, aoFechar, aoSair, aoFalhar }: Props) {
+export function Terminal({ central, card, projeto, ligados, menu, focado, vez, aoFocar, aoFechar, aoLigar, aoDesligar, aoSair, aoFalhar }: Props) {
+  const { id, nome } = card
   const caixa = useRef<HTMLDivElement>(null)
   const terminal = useRef<Xterm>(null)
   const avisos = useRef({ aoSair, aoFalhar })
@@ -110,14 +116,35 @@ export function Terminal({ central, id, nome, focado, vez, aoFocar, aoFechar, ao
   }, [focado, vez])
 
   return (
-    <section className={focado ? 'terminal focado' : 'terminal'} aria-label={`Terminal de ${nome}`} onFocus={aoFocar} onPointerDown={aoFocar}>
+    <section className={focado ? 'terminal focado' : 'terminal'} aria-label={`${nome} terminal`} data-estado={estadoDe(card)} onFocus={aoFocar} onPointerDown={aoFocar}>
       <header>
+        <span className="ponto" />
         <h2>{nome}</h2>
-        <span>F6 volta aos cards</span>
-        <button type="button" onClick={aoFechar} aria-label={`Fechar o terminal de ${nome}`}>
-          Fechar
+        <span className="do-projeto">{projeto}</span>
+        <span className="folga" />
+        <button type="button" className="ligar" aria-label={`Link ${nome} to...`} onClick={aoLigar}>
+          Link to...
+        </button>
+        {menu}
+        <button type="button" onClick={aoFechar} title="F6 returns to the list" aria-label={`Close the ${nome} terminal`}>
+          Close
         </button>
       </header>
+      {ligados.length > 0 && (
+        <div className="ligados">
+          <span>Linked to</span>
+          <ul aria-label={`Linked to ${nome}`}>
+            {ligados.map((outro) => (
+              <li key={outro.id}>
+                {outro.nome}
+                <button type="button" aria-label={`Unlink from ${outro.nome}`} title={`Unlink from ${outro.nome}`} onClick={() => aoDesligar(outro.id)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="tela" ref={caixa} />
     </section>
   )
