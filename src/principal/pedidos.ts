@@ -31,14 +31,14 @@ export function criarPedidos(central: CentralDeChats, escolherPasta: () => Promi
   }
 
   return async (nome: unknown, dados: unknown): Promise<unknown> => {
-    if (typeof nome !== 'string' || !Object.hasOwn(pedidos, nome)) throw new Error('Pedido desconhecido.')
+    if (typeof nome !== 'string' || !Object.hasOwn(pedidos, nome)) throw new Error('Unknown request.')
     const { esquema, faz } = pedidos[nome as keyof typeof pedidos]
     const lidos = esquema.safeParse(dados)
-    if (!lidos.success) throw new Error('Dados inválidos.')
+    if (!lidos.success) throw new Error('Invalid data.')
     try {
       return await faz(lidos.data)
     } catch (erro) {
-      throw new Error(erro instanceof RecusaDoCanal ? erro.message : 'Algo deu errado. Tente de novo.', { cause: erro })
+      throw new Error(erro instanceof RecusaDoCanal ? erro.message : 'Something went wrong. Try again.', { cause: erro })
     }
   }
 }

@@ -11,7 +11,7 @@ App pessoal, só para Windows, com cards de chats do Claude Code ligados entre s
 - `src/principal/`: Electron e a orquestração. `src/preload/`: a ponte. `src/janela/`: React.
 
 ## Regras
-- Código, nomes e textos em português; tipos dos commits em inglês (`feat: a fila de mensagens`).
+- O que a pessoa lê no app fica em inglês; código, nomes, comentários, docs e o que só o Claude lê (guia e ferramentas), em português; tipos dos commits em inglês (`feat: a fila de mensagens`).
 - Nenhum código do nodeterm (BUSL-1.1), nem copiado nem adaptado.
 - Os Claudes morrem com o app, de propósito. Toda subida é uma recuperação: o que importa está no SQLite antes de acontecer.
 - A ligação e a mensagem apontam para o id do card, nunca para a sessão do Claude.

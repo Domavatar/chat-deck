@@ -3,7 +3,7 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, Tray } from 'electron'
 import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
 import { abrirBanco } from '../dados/banco'
@@ -13,6 +13,8 @@ import { criarPedidos } from './pedidos'
 
 // Sem GPU o app usa cerca de metade da memória (medido em 24/12/2026, docs/planos/app-de-chats.md).
 app.disableHardwareAcceleration()
+// Vale também para a barra de título e os diálogos do Windows.
+nativeTheme.themeSource = 'dark'
 
 const PAGINA = join(import.meta.dirname, '../renderer/index.html')
 const ICONE = join(app.getAppPath(), 'recursos/icone.png')
@@ -42,6 +44,8 @@ function mostrar(): void {
     minHeight: 400,
     title: 'Central de chats',
     icon: ICONE,
+    // Sem isto a janela abre branca por um instante.
+    backgroundColor: '#1b1d22',
     autoHideMenuBar: true,
     webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
@@ -90,12 +94,12 @@ async function subir(): Promise<void> {
     aoMudar: (estado) => {
       envia('mudou', estado)
       const precisam = estado.cards.filter((card) => card.atividade === 'precisa_de_voce').length
-      bandeja?.setToolTip(precisam ? `Central de chats: ${precisam} precisam de você` : 'Central de chats')
+      bandeja?.setToolTip(precisam ? `Central de chats: ${precisam} need${precisam === 1 ? 's' : ''} you` : 'Central de chats')
     },
     aoReceberSaida: (id, saida) => envia('saida', id, saida),
     avisar: (card) => {
       if (janela?.isFocused()) return
-      const aviso = new Notification({ title: card.nome, body: 'Precisa de você.' })
+      const aviso = new Notification({ title: card.nome, body: 'Needs you.' })
       aviso.on('click', mostrar)
       aviso.show()
     },
@@ -116,7 +120,7 @@ async function subir(): Promise<void> {
   setInterval(() => void procura(), PROCURA_ATUALIZACAO_MS)
   const atualizar = async () => {
     const achada = await procura()
-    if (!achada || !(await estaInteiro(achada))) throw new RecusaDoCanal('O instalador da versão nova está incompleto. Gere-o de novo.')
+    if (!achada || !(await estaInteiro(achada))) throw new RecusaDoCanal('The installer for the new version is incomplete. Build it again.')
     const instalador = spawn(achada.arquivo, ['--updated'], { detached: true, stdio: 'ignore' })
     await new Promise<void>((abriu, falhou) => {
       instalador.once('spawn', abriu)
@@ -136,7 +140,7 @@ async function subir(): Promise<void> {
     atualizar,
   )
   ipcMain.handle('pedir', (evento, nome: unknown, valores: unknown) => {
-    if (evento.sender !== janela?.webContents || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Pedido recusado.')
+    if (evento.sender !== janela?.webContents || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Request refused.')
     return responder(nome, valores)
   })
   configura()
@@ -145,9 +149,9 @@ async function subir(): Promise<void> {
   bandeja.setToolTip('Central de chats')
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir', click: mostrar },
+      { label: 'Open', click: mostrar },
       { type: 'separator' },
-      { label: 'Sair e fechar os chats', click: () => app.quit() },
+      { label: 'Quit and close chats', click: () => app.quit() },
     ]),
   )
   bandeja.on('click', mostrar)
@@ -195,7 +199,7 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(subir)
     .catch((erro: unknown) => {
-      dialog.showErrorBox('Central de chats', erro instanceof Error ? erro.message : 'O app não conseguiu iniciar.')
+      dialog.showErrorBox('Central de chats', erro instanceof Error ? erro.message : 'The app couldn’t start.')
       app.exit(1)
     })
 }

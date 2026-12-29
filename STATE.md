@@ -28,14 +28,19 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Apagar em definitivo: a caixa do diálogo, desmarcada de início, apaga o `.jsonl` e a pasta de cada conversa do card, com o caminho montado pelo id (`apagarConversa`). Recusa se a conversa estiver aberta em outro programa. "Todos" tem Apagar por projeto. O histórico de prompts e as cópias de arquivos em `~/.claude` ficam.
 - O guia pede nomes de uma ou duas palavras para chats e subagentes.
 - Desempenho (medidas e propostas em `docs/planos/desempenho.md`): a bola pisca 3 vezes e fica acesa, os chats abrem sem esperar as últimas frases, a conversa é lida só pelo fim, a saída do terminal é juntada por até 16 ms (`src/principal/saida.ts`) e fechar o app usa um `taskkill` só. A pessoa decidiu manter o tempo de dormir em 30 minutos.
+- Interface nova: projetos, chats e terminal em três colunas, só modo escuro, textos em inglês. Substitui as abas, os cards e o recolher descritos acima. Bolas: azul trabalhando, verde terminou.
+- Old chats são os que dormem ou estão pausados (`ehAntigo`, em `src/nucleo/regras.ts`); Old projects são os de `config.abas` fechados, que reabrem se um chat deles chamar a pessoa. A ordem vem de `aberto_em`.
+- Na subida, quem dormia continua dormindo (`dormindo` no banco); acordam os outros, os "Always awake" e quem tem mensagem na fila.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Versão 0.5.0 em `feat/ordem-e-apagar`: ordem das abas, apagar chat ou projeto em definitivo, nomes curtos e README. A pessoa instala pelo botão de atualizar e avisa; conferir então a versão, os chats e, no app de verdade, a subida e a CPU da janela, que ainda não foram medidas desde a 0.4.0.
+Versão 0.6.0 em `feat/tres-colunas`, com PR aberto: a interface nova em três colunas. `npm run check` com 162 testes e E2E inteiro, 23 de 23, em 29/12/2026. Depois do merge, apagar a branch no GitHub e local.
 
-O chat "Canvas de UI/UX da Central" monta no claude.ai o canvas das telas atuais; a pessoa pede as alterações direto nele. Quando ela aprovar o canvas, abrir o chat "Frontend" para levar o desenho ao código, com branch e PR próprios. Pedidos de aprovação ficam no chat gerente.
+A pessoa instala pelo botão de atualizar (o app dela ainda é o 0.3.0) e avisa. Conferir então a versão, os cards e as ligações, a pasta `atualizacao` apagada, a bandeja, a notificação do Windows e o seletor de pasta, que ninguém viu na tela nova. Essa primeira subida acorda todos os não pausados, porque o banco ainda não sabe quem dormia.
 
-Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
+Abertas com a pessoa: o nome do app (segue "Central de chats") e se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
+
+Faltam as provas de 4 horas ligado e de volta após reiniciar o PC, e medir subida e CPU da janela no app instalado.
 
 ## Armadilhas
 - Com a CPU em 100%, o `taskkill` leva 2 s sozinho e já passou de 20 s na disputa. O `encerrar` espera 9 s (eram 5) e segue; o teste da árvore ainda pode falhar com a máquina cheia. Trocar o método está com o chat de desempenho.
@@ -57,6 +62,7 @@ Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 - As janelas do E2E aparecem na tela: clicar ou fechar uma delas muda o teste. Em 29/12/2026 "a mensagem acorda o chat que dorme" falhou uma vez com o card de novo acordado e passou 4 de 4 repetições; um clique explicaria, mas não foi provado.
 - O app empacotado ignora `CENTRAL_TESTE`: abrir `dist/win-unpacked` usa `%APPDATA%` de verdade e o cadastra no início do Windows. Para testar, passar `--user-data-dir` com um banco em que `iniciaComWindows` é falso.
 - Não gerar o instalador junto com o E2E: a carga estoura os prazos.
+- O vitest usa no máximo 6 processos: com um por núcleo, os testes que leem disco passam do prazo (na branch, 3 de 7 rodadas completas passavam; com o limite e o teste lento dividido, 3 de 3).
 - O vitest roda no Node da máquina, e o app no Node do Electron: o `node:sqlite` dos dois trata o caractere nulo de forma diferente. Por isso nome com caractere de controle é recusado no contrato.
 - Antes de migrar, o banco é copiado para `central.db.v<versão>.bak`, ao lado do original.
 - O chat criado por outro herda o modo gravado no card, e não o que a pessoa trocou com Shift+Tab no terminal.

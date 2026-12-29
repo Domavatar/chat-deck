@@ -1,8 +1,8 @@
 # Central de chats
 
-App para Windows que reúne os chats do [Claude Code](https://code.claude.com/docs) em cards, organizados por projeto. Os cards se ligam entre si, e os chats ligados trocam mensagens. Se o app fechar ou o computador cair, os chats voltam sozinhos, com a conversa e as ligações.
+App para Windows que reúne os chats do [Claude Code](https://code.claude.com/docs) em três colunas: projetos, chats e terminal. Os chats se ligam entre si e trocam mensagens. A interface é em inglês. Se o app fechar ou o computador cair, os chats voltam sozinhos, com a conversa e as ligações.
 
-![Aba de um projeto, com os cards à esquerda e um terminal aberto](docs/imagens/tela.png)
+![Um projeto, com os chats à esquerda e um terminal aberto](docs/imagens/tela.png)
 
 ## Sumário
 
@@ -19,10 +19,11 @@ App para Windows que reúne os chats do [Claude Code](https://code.claude.com/do
 
 ## Recursos
 
-- **Cards por projeto.** Cada pasta vira uma aba, que pode ser renomeada, fechada e arrastada para outra posição. "Todos" mostra tudo.
+- **Chats por projeto.** Cada pasta vira um projeto, que pode ser renomeado, fechado e arrastado para outra posição. **All** mostra os chats de todos os projetos abertos, com quem precisa de você no topo.
+- **Antigos à parte.** Chat que dorme ou está pausado vai para **Old chats**, e projeto fechado, para **Old projects**. De lá eles reabrem ou são apagados.
 - **Chats ligados.** Um chat lê o andamento do outro e manda pedidos. A mensagem espera se o destino estiver ocupado ou dormindo.
 - **Equipe de chats.** Com a sua permissão, dada card a card, um chat abre, liga e fecha outros na mesma pasta.
-- **Recuperação.** Cards, ligações e mensagens ficam gravados. Ao abrir, o app retoma cada conversa de onde parou.
+- **Recuperação.** Cards, ligações e mensagens ficam gravados. Ao abrir, o app retoma de onde pararam as conversas que estavam abertas; quem dormia continua dormindo.
 - **Economia de memória.** Chat parado dorme depois de 30 minutos e acorda com um clique ou uma mensagem. O tempo é configurável.
 - **Sinais na tela.** Dá para ver quem trabalha, quem terminou, quem precisa de você e quanto do plano do Claude já foi usado.
 - **Até quatro terminais lado a lado.**
@@ -54,16 +55,19 @@ Suba a versão no `package.json` e rode `npm run instalador` de novo. O app inst
 
 | Para | Faça |
 | :-- | :-- |
-| Criar um chat | **Novo chat**, ou **+** na barra de abas para começar por uma pasta nova |
-| Abrir o terminal | Clique no card; com Ctrl, abre ao lado dos que já estão na tela |
-| Ligar dois chats | Arraste um card sobre o outro, ou use **Ligar a...** |
+| Criar um chat | **New chat**, ou **New project** para começar por uma pasta nova |
+| Abrir o terminal | Clique no chat; com Ctrl, abre ao lado dos que já estão na tela |
+| Ligar dois chats | Arraste um chat sobre o outro, ou use **Link to...** |
 | Conversar entre chats | Peça no terminal, por exemplo: "pergunte ao Backend se a rota está pronta" |
-| Deixar um chat abrir outros | **Mais**, **Pode criar, ligar e fechar chats** |
-| Mudar a ordem das abas | Arraste a aba, ou use Ctrl+Shift+seta com ela em foco |
-| Apagar um chat | **Mais**, **Apagar**. Marque a opção se quiser apagar também a conversa |
-| Apagar um projeto | Na aba **Todos**, **Apagar** ao lado do nome. A pasta do projeto não é alterada |
+| Deixar um chat abrir outros | **More**, **Can create, link and close chats** |
+| Mudar a ordem dos projetos | Arraste o projeto, ou use Ctrl+Shift+seta com ele em foco |
+| Encolher os projetos para siglas | Ctrl+B fora do terminal, ou o botão no alto da coluna |
+| Voltar do terminal para a lista | F6 |
+| Apagar um chat | **More**, **Delete**. Marque a opção se quiser apagar também a conversa |
+| Apagar um projeto | **...** ao lado do nome, **Delete project**. A pasta do projeto não é alterada |
+| Apagar vários antigos | **Clean up...**, em **Old chats** ou **Old projects** |
 
-Fechar a janela mantém os chats rodando na bandeja do Windows. Para encerrar tudo, use **Sair e fechar os chats** no ícone da bandeja.
+Fechar a janela mantém os chats rodando na bandeja do Windows. Para encerrar tudo, use **Quit and close chats** no ícone da bandeja.
 
 ## Desenvolvimento
 

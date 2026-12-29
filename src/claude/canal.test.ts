@@ -237,7 +237,7 @@ it('criar e ligar só passam com a permissão, que vale por card e na hora', asy
     liberados.add(B)
     for (const recusa of [await usar(deA, 'criar', { nome: 'x' }), await usar(deA, 'ligar', { chat: 'Quadro' })]) {
       expect(recusa.isError).toBe(true)
-      expect(recusa.content[0].text).toContain('Pode criar, ligar e fechar chats')
+      expect(recusa.content[0].text).toContain('Can create, link and close chats')
     }
     expect((await usar(deA, 'listar')).content[0].text).not.toContain('Quadro')
     expect(criar).not.toHaveBeenCalled()

@@ -9,7 +9,7 @@ import { acharTranscricao, apagarConversa, fraseDe, lerConversa, pastaDaConversa
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
+import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, nomeDaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
 import { juntarSaida, type SaidaJunta } from './saida'
 
 const CONFIRMA_ENTREGA_MS = 20_000
@@ -105,13 +105,21 @@ export class CentralDeChats {
     void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
     this.vigia = setInterval(() => this.confereSessoes(), 2_000)
+    const fila = quemAcordar(banco.listarCards(), banco.mensagensEsperando())
+    // Senão quem espera a vez apareceria entre os antigos até abrir.
+    for (const { id } of fila) this.vivo(id).atividade = 'iniciando'
     this.mudou()
-    const fila = quemAcordar(banco.listarCards())
     await Promise.all(
       Array.from({ length: INICIOS_JUNTOS }, async () => {
         for (let card = fila.shift(); card && !this.fechando; card = fila.shift()) {
-          // A fila é de quando o app subiu; a pessoa pode ter apagado ou pausado o card desde então.
-          if (banco.obterCard(card.id)?.pausado !== false) continue
+          // A fila é de quando o app subiu; a pessoa pode ter apagado, pausado ou posto o card para dormir desde então.
+          const agora = banco.obterCard(card.id)
+          if (!agora) continue
+          if (quemAcordar([agora], banco.mensagensEsperando()).length === 0) {
+            // O motivo de acordar pode ter sumido, como a mensagem de um chat desligado.
+            await this.dormir(card.id)
+            continue
+          }
           await this.acordar(card.id).catch(() => undefined)
           await this.esperaInicio(card.id)
         }
@@ -194,7 +202,7 @@ export class CentralDeChats {
 
   async criarCard(novo: NovoCard): Promise<string> {
     const info = await stat(novo.pasta).catch(() => null)
-    if (!info?.isDirectory()) throw new RecusaDoCanal('Essa pasta não existe.')
+    if (!info?.isDirectory()) throw new RecusaDoCanal('This folder doesn’t exist.')
     const card = this.o.banco.criarCard(novo)
     this.mudou()
     void this.acordar(card.id).catch(() => undefined)
@@ -229,7 +237,7 @@ export class CentralDeChats {
     const conversas = this.o.banco.conversasDe(id).filter((conversa) => !this.o.banco.conversaDeOutro(conversa, id))
     for (const conversa of conversas) {
       if (await abertaEmOutroClaude(this.o.pastaDoClaude, conversa)) {
-        throw new RecusaDoCanal(`A conversa de "${this.card(id).nome}" está aberta em outro programa. Feche lá e tente de novo.`)
+        throw new RecusaDoCanal(`The conversation of "${this.card(id).nome}" is open in another program. Close it there and try again.`)
       }
     }
     for (const conversa of conversas) await apagarConversa(conversa, this.o.pastaDoClaude)
@@ -253,7 +261,7 @@ export class CentralDeChats {
   async acordar(id: string): Promise<void> {
     const vivo = this.vivo(id)
     await vivo.fim
-    if (vivo.apagando) throw new RecusaDoCanal('Esse chat está sendo apagado.')
+    if (vivo.apagando) throw new RecusaDoCanal('This chat is being deleted.')
     if (vivo.terminal) return
     vivo.inicio ??= this.abrirClaude(id, vivo).finally(() => (vivo.inicio = null))
     return vivo.inicio
@@ -262,14 +270,14 @@ export class CentralDeChats {
   async dormir(id: string): Promise<void> {
     const vivo = this.vivo(id)
     await vivo.inicio?.catch(() => undefined)
-    if (!vivo.terminal) {
-      vivo.atividade = this.card(id).pausado ? 'pausado' : 'dormindo'
-      return this.mudou()
-    }
-    const terminal = vivo.terminal
-    this.soltaTerminal(id, vivo)
-    vivo.atividade = this.card(id).pausado ? 'pausado' : 'dormindo'
+    const { pausado } = this.card(id)
+    // Antes de encerrar o Claude, para valer também depois de uma queda. Apagar passa por aqui, mas não é dormir.
+    if (!vivo.apagando) this.o.banco.marcarDormindo(id, !pausado)
+    const { terminal } = vivo
+    if (terminal) this.soltaTerminal(id, vivo)
+    vivo.atividade = pausado ? 'pausado' : 'dormindo'
     this.mudou()
+    if (!terminal) return
     vivo.fim = terminal.encerrar().finally(() => (vivo.fim = null))
     await vivo.fim
   }
@@ -278,6 +286,7 @@ export class CentralDeChats {
     const vivo = this.vivo(id)
     vivo.tamanho = [colunas, linhas]
     if (this.card(id).pausado) this.o.banco.mudarCard(id, { pausado: false })
+    this.o.banco.marcarAberto(id)
     try {
       await this.acordar(id)
     } finally {
@@ -340,8 +349,16 @@ export class CentralDeChats {
 
   private card(id: string): Card {
     const card = this.o.banco.obterCard(id)
-    if (!card) throw new RecusaDoCanal('Esse chat não existe mais.')
+    if (!card) throw new RecusaDoCanal('This chat no longer exists.')
     return card
+  }
+
+  /** Um projeto fechado volta à lista: senão a pessoa não veria quem a chama. */
+  private chama(card: Card): void {
+    const { abas } = this.o.banco.lerConfig()
+    const projeto = nomeDaPasta(card.pasta)
+    if (abas?.[projeto]?.fechada) this.configurar({ abas: { ...abas, [projeto]: { ...abas[projeto], fechada: false } } })
+    this.o.avisar(card)
   }
 
   private vivo(id: string): Vivo {
@@ -378,6 +395,8 @@ export class CentralDeChats {
     vivo.iniciadoEm = Date.now()
     this.mudou()
     try {
+      // Já aqui: o chat que falha ao abrir não está dormindo.
+      this.o.banco.marcarDormindo(id, false)
       const card = this.card(id)
       let sessaoId = card.sessaoId ?? randomUUID()
       const limite = Date.now() + ESPERA_SESSAO_MS
@@ -386,7 +405,7 @@ export class CentralDeChats {
           await espera(500)
           continue
         }
-        throw new RecusaDoCanal('Essa conversa já está aberta em outro programa. Feche lá e tente de novo.')
+        throw new RecusaDoCanal('This conversation is already open in another program. Close it there and try again.')
       }
       let transcricao = await acharTranscricao(sessaoId, this.o.pastaDoClaude, card.transcricao)
       if (transcricao && !(await temConversa(transcricao))) {
@@ -425,7 +444,7 @@ export class CentralDeChats {
       const pararFim = terminal.aoEncerrar((codigo) => {
         this.soltaTerminal(id, vivo)
         vivo.atividade = codigo === 0 ? 'dormindo' : 'falhou'
-        if (codigo !== 0) vivo.frase = `O Claude fechou com erro (código ${codigo}).`
+        if (codigo !== 0) vivo.frase = `Claude closed with an error (code ${codigo}).`
         this.mudou()
       })
       vivo.parar = () => {
@@ -435,7 +454,7 @@ export class CentralDeChats {
       }
     } catch (erro) {
       vivo.atividade = 'falhou'
-      vivo.frase = erro instanceof RecusaDoCanal ? erro.message : 'Não foi possível abrir o Claude nessa pasta.'
+      vivo.frase = erro instanceof RecusaDoCanal ? erro.message : 'Couldn’t open Claude in this folder.'
       this.mudou()
       throw erro
     }
@@ -473,8 +492,8 @@ export class CentralDeChats {
     if (!entrega || !this.o.banco.devolverMensagem(entrega.id)) return
     vivo.atividade = 'precisa_de_voce'
     vivo.avisoDoApp = true
-    vivo.frase = 'Uma mensagem de outro chat não entrou. Envie algo aqui e ela é tentada de novo.'
-    this.o.avisar(this.card(id))
+    vivo.frase = 'A message from another chat didn’t get in. Send something here to try it again.'
+    this.chama(this.card(id))
   }
 
   /** O token do card está no ambiente do Claude: um script dele não pode apontar o card para a conversa de outro. */
@@ -543,7 +562,7 @@ export class CentralDeChats {
       vivo.paradoDesde = Date.now()
       vivo.perguntou = false
       vivo.avisoDoApp = false
-      if (vivo.atividade === 'precisa_de_voce') this.o.avisar(this.card(id))
+      if (vivo.atividade === 'precisa_de_voce') this.chama(this.card(id))
       if (podeEntregar({ atividade: vivo.atividade, temRascunho: false })) setTimeout(() => this.entregar(id), ASSENTA_MS)
     }
     this.mudou()
@@ -647,7 +666,8 @@ export class CentralDeChats {
     const vivo = this.vivos.get(id)
     if (!vivo || !this.o.banco.obterCard(id) || vivo.apagando || vivo.entrega || !this.o.banco.mensagensEsperando().get(id)) return
     if (!vivo.terminal) {
-      if (vivo.atividade === 'dormindo') void this.acordar(id).catch(() => undefined)
+      // O que ainda espera a vez na subida passa na frente.
+      if (vivo.atividade === 'dormindo' || vivo.atividade === 'iniciando') void this.acordar(id).catch(() => undefined)
       return
     }
     if (Date.now() - vivo.paradoDesde < ASSENTA_MS - 100) return
@@ -691,7 +711,7 @@ export class CentralDeChats {
       vivo.paradoDesde = Date.now()
       vivo.perguntou = true
       vivo.avisoDoApp = false
-      this.o.avisar(this.card(id))
+      this.chama(this.card(id))
       return this.mudou()
     }
     if (status === 'waiting') vivo.perguntou = true
@@ -724,8 +744,8 @@ export class CentralDeChats {
       if (vivo.atividade === 'iniciando' && vivo.terminal && agora - vivo.iniciadoEm > ESPERA_INICIO_MS) {
         vivo.atividade = 'precisa_de_voce'
         vivo.avisoDoApp = true
-        vivo.frase = 'O Claude espera uma resposta para começar. Abra o terminal.'
-        this.o.avisar(card)
+        vivo.frase = 'Claude is waiting for an answer before it starts. Open the terminal.'
+        this.chama(card)
         this.mudou()
       }
       if (vivo.entrega && agora - vivo.entrega.desde > CONFIRMA_ENTREGA_MS) void this.confereEntrega(card.id, vivo, vivo.entrega)
