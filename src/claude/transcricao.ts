@@ -6,6 +6,8 @@ import { idSchema } from '../nucleo/contratos'
 const TETO_DE_LEITURA = 4 * 1024 * 1024
 const TETO_DA_CONVERSA = 60_000
 const TETO_DA_FRASE = 140
+// O kit da pessoa fecha as respostas com esta linha; no card ela esconderia o que o Claude disse.
+const LINHA_DO_KIT = /^\W*Próximo:\W*\/handoff/u
 
 const linhaSchema = z.object({
   type: z.enum(['user', 'assistant']),
@@ -101,7 +103,7 @@ export async function ultimaFrase(caminho: string): Promise<string> {
 }
 
 export function fraseDe(texto: string): string {
-  const frase = texto.split('\n').findLast((linha) => /[\p{L}\p{N}]/u.test(linha))?.trim() ?? ''
+  const frase = texto.split('\n').findLast((linha) => /[\p{L}\p{N}]/u.test(linha) && !LINHA_DO_KIT.test(linha))?.trim() ?? ''
   if (frase.length <= TETO_DA_FRASE) return frase
   // Sem a metade de um emoji cortado ao meio.
   return `${frase.slice(0, TETO_DA_FRASE - 1).replace(/[\ud800-\udbff]$/, '')}…`
