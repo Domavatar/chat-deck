@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { MODOS_DE_PERMISSAO, type CardNaTela, type Central, type EstadoDaTela } from '../nucleo/contratos'
-import { MODOS, nomeDaPasta, textoImportados } from './textos'
+import { MODOS, textoImportados } from './textos'
 
 /** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
 export type Tentar = (pedido: () => Promise<unknown>) => Promise<boolean>
@@ -77,7 +77,7 @@ export function NovoChat({ central, pastaInicial, aoCriar, aviso, tentar, aoFech
         </label>
         <label>
           Modo de permissão
-          <select name="modo">
+          <select name="modo" defaultValue="auto">
             {MODOS_DE_PERMISSAO.map((modo) => (
               <option key={modo} value={modo}>
                 {MODOS[modo]}
@@ -96,19 +96,25 @@ export function NovoChat({ central, pastaInicial, aoCriar, aviso, tentar, aoFech
   )
 }
 
-export function Renomear({ card, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; central: Central }) {
+interface PropsDoRenomear extends Comum {
+  titulo: string
+  atual: string
+  aoSalvar: (nome: string) => Promise<unknown>
+}
+
+export function Renomear({ titulo, atual, aoSalvar, aviso, tentar, aoFechar }: PropsDoRenomear) {
   return (
-    <Dialogo titulo={`Renomear ${card.nome}`} aviso={aviso} aoFechar={aoFechar}>
+    <Dialogo titulo={titulo} aviso={aviso} aoFechar={aoFechar}>
       <form
         onSubmit={async (evento) => {
           evento.preventDefault()
           const nome = String(new FormData(evento.currentTarget).get('nome'))
-          if (await tentar(() => central.mudarCard(card.id, { nome }))) aoFechar()
+          if (await tentar(() => aoSalvar(nome))) aoFechar()
         }}
       >
         <label>
           Nome novo
-          <input name="nome" defaultValue={card.nome} required maxLength={80} autoFocus />
+          <input name="nome" defaultValue={atual} required maxLength={80} autoFocus />
         </label>
         <div className="botoes">
           <button type="button" onClick={aoFechar}>
@@ -146,7 +152,7 @@ export function Apagar({ card, central, aviso, tentar, aoFechar }: Comum & { car
 export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; outros: CardNaTela[]; central: Central }) {
   return (
     <Dialogo titulo={`Ligar ${card.nome} a...`} aviso={aviso} aoFechar={aoFechar}>
-      {outros.length === 0 && <p>Não há outro chat para ligar.</p>}
+      {outros.length === 0 && <p>Não há outro chat nesta pasta para ligar.</p>}
       <ul className="escolhas">
         {outros.map((outro) => (
           <li key={outro.id}>
@@ -156,7 +162,7 @@ export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum 
                 if (await tentar(() => central.ligar(card.id, outro.id))) aoFechar()
               }}
             >
-              {outro.nome} <small>{nomeDaPasta(outro.pasta)}</small>
+              {outro.nome}
             </button>
           </li>
         ))}

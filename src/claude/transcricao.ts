@@ -1,5 +1,6 @@
 import { open, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { idSchema } from '../nucleo/contratos'
 
@@ -107,6 +108,24 @@ export function fraseDe(texto: string): string {
   if (frase.length <= TETO_DA_FRASE) return frase
   // Sem a metade de um emoji cortado ao meio.
   return `${frase.slice(0, TETO_DA_FRASE - 1).replace(/[\ud800-\udbff]$/, '')}…`
+}
+
+/** A pasta em que a conversa começou. O nome da pasta do arquivo não serve: nele `a b` e `a-b` ficam iguais. */
+export async function pastaDaConversa(caminho: string): Promise<string | null> {
+  const arquivo = await open(caminho, 'r')
+  try {
+    for await (const linha of createInterface({ input: arquivo.createReadStream({ autoClose: false }) })) {
+      try {
+        const lida = z.object({ cwd: z.string() }).safeParse(JSON.parse(linha))
+        if (lida.success) return lida.data.cwd
+      } catch {
+        // Linha cortada por uma queda.
+      }
+    }
+    return null
+  } finally {
+    await arquivo.close()
+  }
 }
 
 export async function acharTranscricao(sessaoId: string, pastaDoClaude: string): Promise<string | null> {

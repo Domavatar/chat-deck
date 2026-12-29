@@ -1,8 +1,15 @@
 import { z } from 'zod'
 
 export const MODOS_DE_PERMISSAO = ['default', 'acceptEdits', 'plan', 'auto'] as const
+export type ModoDePermissao = (typeof MODOS_DE_PERMISSAO)[number]
 
-const nome = z.string().trim().min(1).max(80)
+// O nome vai na linha de comando do Claude, e um caractere nulo cortaria o que vem depois, como o modo de permissão.
+const nome = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .refine((texto) => !/\p{Cc}/u.test(texto))
 const pasta = z.string().min(3).max(260)
 const modelo = z.string().regex(/^[A-Za-z0-9._[\]-]{1,64}$/)
 
@@ -12,7 +19,7 @@ export const novoCardSchema = z.strictObject({
   nome,
   pasta,
   modelo: modelo.nullable().default(null),
-  modoPermissao: z.enum(MODOS_DE_PERMISSAO).default('default'),
+  modoPermissao: z.enum(MODOS_DE_PERMISSAO).default('auto'),
   /** Conversa que já existe no Claude; sem ela, o card nasce com uma conversa nova. */
   sessaoId: idSchema.nullable().default(null),
 })
@@ -25,6 +32,7 @@ export const mudancaDeCardSchema = z
     modoPermissao: z.enum(MODOS_DE_PERMISSAO),
     pausado: z.boolean(),
     sempreAcordado: z.boolean(),
+    podeCriarChats: z.boolean(),
     ordem: z.number().int().min(0),
   })
   .partial()
@@ -38,6 +46,8 @@ export interface Card {
   modoPermissao: (typeof MODOS_DE_PERMISSAO)[number]
   pausado: boolean
   sempreAcordado: boolean
+  /** O Claude deste card pode criar chats e se ligar a outros da mesma pasta. Só a janela muda isto. */
+  podeCriarChats?: boolean
   ordem: number
   /** A sessão atual do Claude. Muda no /clear; o id do card nunca muda. */
   sessaoId: string | null
@@ -80,16 +90,36 @@ export interface CardNaTela extends Card {
   ultimaFrase: string
   ligadoA: string[]
   mensagensEsperando: number
+  /** Respondeu com o terminal fora da tela, e a pessoa ainda não abriu para ver. */
+  terminou?: boolean
+}
+
+/** Por nome de projeto. Quem não aparece aqui tem a aba aberta, com o nome da pasta. */
+const abasSchema = z.record(z.string().min(1).max(260), z.strictObject({ nome: nome.optional(), fechada: z.boolean().optional() }))
+export type Abas = z.infer<typeof abasSchema>
+
+interface JanelaDeUso {
+  porcento: number
+  renovaEm: number | null
+}
+
+/** Quanto do plano do Claude já foi gasto, na janela de 5 horas e na semana. */
+export interface Uso {
+  sessao: JanelaDeUso
+  semana: JanelaDeUso
+  lidoEm: number
 }
 
 export interface EstadoDaTela {
   cards: CardNaTela[]
+  uso?: Uso | null
+  abas?: Abas
   iniciaComWindows: boolean
   minutosParaDormir: number
 }
 
 export const configSchema = z
-  .strictObject({ iniciaComWindows: z.boolean(), minutosParaDormir: z.number().int().min(5).max(1440) })
+  .strictObject({ iniciaComWindows: z.boolean(), minutosParaDormir: z.number().int().min(5).max(1440), abas: abasSchema })
   .partial()
 export type Config = z.infer<typeof configSchema>
 

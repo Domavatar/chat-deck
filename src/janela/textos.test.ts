@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { CardNaTela } from '../nucleo/contratos'
-import { agrupar, chamadoDoTopo, nomeDaPasta, textoDoErro, textoEsperando } from './textos'
+import { agrupar, andamento, chamadoDoTopo, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
 const card = (nome: string, pasta: string, ordem: number, atividade: CardNaTela['atividade'] = 'parado') =>
   ({ nome, pasta, ordem, atividade }) as CardNaTela
@@ -22,4 +22,23 @@ it('conta quem precisa de você e as mensagens esperando', () => {
 
 it('tira o embrulho do Electron do erro', () => {
   expect(textoDoErro(new Error("Error invoking remote method 'ligar': Error: card não existe"))).toBe('card não existe')
+})
+
+it('a aba abre quem chama, depois quem roda, depois quem dorme, e nunca o pausado', () => {
+  const cards = [card('p', 'x', 0, 'pausado'), card('d', 'x', 1, 'dormindo'), card('r', 'x', 2), card('c', 'x', 3, 'precisa_de_voce')]
+  expect([4, 3, 2, 1].map((n) => quemAbrir(cards.slice(0, n))?.nome)).toEqual(['c', 'r', 'd', undefined])
+})
+
+it('diz a hora em que o uso renova, e o dia quando não é hoje', () => {
+  const agora = new Date(2026, 11, 29, 10)
+  expect(quandoRenova(new Date(2026, 11, 29, 13, 20).getTime(), agora)).toBe('renova às 13:20')
+  expect(quandoRenova(new Date(2027, 0, 2, 20).getTime(), agora)).toBe('renova sáb às 20:00')
+  expect(quandoRenova(null, agora)).toBe('')
+})
+
+it('a aba conta quem roda e quem terminou, e abre primeiro quem terminou', () => {
+  const cards = [card('r', 'x', 0, 'trabalhando'), { ...card('t', 'x', 1), terminou: true }, { ...card('u', 'x', 2), terminou: true }]
+  expect(andamento(cards)).toEqual({ rodando: '1 chat rodando', terminou: '2 chats terminaram' })
+  expect(andamento([card('p', 'x', 0)])).toEqual({ rodando: '', terminou: '' })
+  expect(quemAbrir(cards)?.nome).toBe('t')
 })

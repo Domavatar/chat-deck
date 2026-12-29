@@ -1,5 +1,8 @@
 // Faz o papel do claude no E2E: mesmos argumentos, hooks, conversa em JSONL e ferramentas MCP.
-// Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
+// Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "chama <ferramenta> <json>" usa qualquer uma; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
+// Com "-p", responde o uso do plano e sai.
+// "pergunta N" pede permissão e, depois de um "s", roda uma ferramenta por N ms.
+// "tamanho" responde as colunas e linhas do terminal.
 // Com o arquivo "inicio-lento" na pasta de teste, o SessionStart demora.
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -12,6 +15,10 @@ const valor = (nome) => {
   return junto ? junto.slice(nome.length + 1) : args[args.indexOf(nome) + 1]
 }
 const tem = (nome) => args.some((a) => a === nome || a.startsWith(`${nome}=`))
+if (tem('-p')) {
+  console.log(JSON.stringify({ is_error: false, result: 'Current session: 24% used · resets Dec 29, 1:20pm (X)\nCurrent week (all models): 5% used · resets Jan 2, 2027, 8pm (X)' }))
+  process.exit(0)
+}
 const pasta = join(process.env.CENTRAL_TESTE, 'claude', 'projects', 'teste')
 mkdirSync(pasta, { recursive: true })
 let sessao = tem('--resume') ? valor('--resume') : valor('--session-id')
@@ -38,7 +45,7 @@ async function hook(nome, dados = {}) {
   }
 }
 const grava = (type, texto) =>
-  appendFileSync(arquivo(), JSON.stringify({ type, sessionId: sessao, message: { role: type, content: [{ type: 'text', text: texto }] } }) + '\n')
+  appendFileSync(arquivo(), JSON.stringify({ type, sessionId: sessao, cwd: process.cwd(), message: { role: type, content: [{ type: 'text', text: texto }] } }) + '\n')
 const chama = (method, params) =>
   fetch(mcp.url, {
     method: 'POST',
@@ -48,6 +55,7 @@ const chama = (method, params) =>
 
 let surdo = false
 let interrompe = () => undefined
+let aprova = null
 async function responde(texto) {
   situacao('busy')
   if (!surdo) await hook('UserPromptSubmit', { prompt: texto })
@@ -62,9 +70,24 @@ async function responde(texto) {
     // Como o Claude: interromper não dispara hook nenhum.
     if (parou) return situacao('idle')
   }
+  const pergunta = /^pergunta (\d+)/.exec(texto)
+  if (pergunta) {
+    await hook('PreToolUse', { tool_name: 'Bash' })
+    await hook('PermissionRequest', { tool_name: 'Bash' })
+    situacao('waiting')
+    await new Promise((r) => (aprova = r))
+    aprova = null
+    // Como o Claude: a aprovação só aparece no hook quando a ferramenta termina.
+    situacao('busy')
+    await new Promise((r) => setTimeout(r, Number(pergunta[1])))
+    await hook('PostToolUse', { tool_name: 'Bash' })
+  }
   const usa = /^usa enviar (\S+) (.+)$/.exec(texto)
   let resposta = `ouvi: ${texto.trim().split(/[\r\n]/).at(-1)}`
+  if (texto === 'tamanho') resposta = `${process.stdout.columns}x${process.stdout.rows}`
   if (usa) resposta = JSON.stringify((await chama('tools/call', { name: 'enviar', arguments: { chat: usa[1], texto: usa[2] } })).result)
+  const outra = /^chama (\S+) (.+)$/.exec(texto)
+  if (outra) resposta = JSON.stringify((await chama('tools/call', { name: outra[1], arguments: JSON.parse(outra[2]) })).result)
   grava('assistant', resposta)
   console.log(resposta)
   situacao('idle')
@@ -78,6 +101,7 @@ const lento = existsSync(join(process.env.CENTRAL_TESTE, 'inicio-lento')) ? 25_0
 let fila = new Promise((r) => setTimeout(r, lento)).then(() => hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' })).then(() => console.log(`pronto ${sessao}`))
 process.stdin.on('data', (dados) => {
   if (dados === '\x1b') return interrompe()
+  if (aprova && dados === 's') return aprova()
   // eslint-disable-next-line no-control-regex
   for (const parte of dados.replace(/\x1b\[20[01]~/g, '').split(/(\r)/)) {
     if (parte !== '\r') {

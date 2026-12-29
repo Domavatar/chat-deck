@@ -13,6 +13,7 @@ app.disableHardwareAcceleration()
 const PAGINA = join(import.meta.dirname, '../renderer/index.html')
 const ICONE = join(app.getAppPath(), 'recursos/icone.png')
 const NA_BANDEJA = '--bandeja'
+const USO_A_CADA_MS = 5 * 60_000
 
 // Só fora do app instalado: o E2E usa uma pasta própria e um Claude de mentira.
 const teste = app.isPackaged ? undefined : process.env['CENTRAL_TESTE']
@@ -49,6 +50,7 @@ function mostrar(): void {
   })
   nova.webContents.on('render-process-gone', () => nova.destroy())
   void nova.loadFile(PAGINA)
+  void central?.atualizarUso()
 }
 
 function iniciarComWindows(liga: boolean): void {
@@ -129,6 +131,10 @@ async function subir(): Promise<void> {
   }
   copia()
   setInterval(copia, 24 * 60 * 60 * 1000)
+  // Cada leitura abre um Claude por alguns segundos: só com alguém olhando.
+  setInterval(() => {
+    if (janela && !janela.isMinimized()) void nova.atualizarUso()
+  }, USO_A_CADA_MS)
 
   let saiu = false
   app.on('before-quit', (evento) => {

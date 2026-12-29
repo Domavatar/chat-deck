@@ -213,3 +213,57 @@ it('os arquivos gerados não têm token, e o curl do SessionStart entrega o even
   expect(saida).toBe('')
   expect(aoEvento).toHaveBeenCalledExactlyOnceWith(A, inicio)
 })
+
+it('criar e ligar só passam com a permissão, que vale por card e na hora', async () => {
+  const outra = await mkdtemp(join(tmpdir(), 'canal-'))
+  const liberados = new Set<string>()
+  const criar = vi.fn(async () => 'id-novo')
+  const ligar = vi.fn(async () => 'Ligado.')
+  const naoLigados = () => [{ id: 'id-quadro', nome: 'Quadro', atividade: 'pausado' as const }]
+  const antigo = canal
+  canal = await abrirCanal({
+    pastaDeArquivos: outra,
+    aoEvento,
+    listar: (id) => ligados[id] ?? [],
+    ler,
+    enviar,
+    equipe: { permitida: (id) => liberados.has(id), naoLigados, criar, ligar },
+  })
+  try {
+    const [deA, deB] = [canal.registrar(A), canal.registrar(B)]
+    const { tools } = (await rpc(deA, 'tools/list')).result
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(['listar', 'ler', 'enviar', 'criar', 'ligar'])
+
+    liberados.add(B)
+    for (const recusa of [await usar(deA, 'criar', { nome: 'x' }), await usar(deA, 'ligar', { chat: 'Quadro' })]) {
+      expect(recusa.isError).toBe(true)
+      expect(recusa.content[0].text).toContain('Pode criar e ligar chats')
+    }
+    expect((await usar(deA, 'listar')).content[0].text).not.toContain('Quadro')
+    expect(criar).not.toHaveBeenCalled()
+    expect(ligar).not.toHaveBeenCalled()
+
+    expect(JSON.parse((await usar(deB, 'listar')).content[0].text)).toEqual([
+      { ...ligados[B]![0], ligado: true },
+      { ...naoLigados()[0], ligado: false },
+    ])
+    expect((await usar(deB, 'criar', { nome: 'x', mensagem: 'oi' })).content[0].text).toBe('id-novo')
+    expect(criar).toHaveBeenCalledWith(B, { nome: 'x', mensagem: 'oi' })
+    await usar(deB, 'ligar', { chat: 'quadro' })
+    expect(ligar).toHaveBeenCalledWith(B, 'id-quadro')
+    expect((await usar(deB, 'ligar', { chat: 'Revisor' })).isError).toBe(true)
+    // Pasta e modo não são escolha do agente.
+    for (const extra of [{ pasta: 'C:\\' }, { modoPermissao: 'auto' }]) expect((await rpc(deB, 'tools/call', { name: 'criar', arguments: { nome: 'x', ...extra } })).error.code).toBe(-32602)
+  } finally {
+    await canal.fechar()
+    canal = antigo
+    await rm(outra, { recursive: true, force: true })
+  }
+})
+
+it('o guia manda testar no Docker e limpar só o que o chat criou', async () => {
+  const { instructions } = (await rpc(canal.registrar(A), 'initialize', { protocolVersion: '2025-06-18' })).result
+  expect(instructions).toContain('não crie venv')
+  expect(instructions).toContain('Não apague o que não criou')
+  expect(Buffer.byteLength(instructions)).toBeLessThanOrEqual(2048)
+})

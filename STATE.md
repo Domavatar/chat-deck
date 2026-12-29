@@ -11,11 +11,17 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Etapa 4: revisão de segurança (13 achados, todos tratados) e prova com o Claude real: mensagem entre chats, Esc, queda no meio da resposta, `/clear`, dormir e acordar.
 - PR 1 na `main`. Ida e volta com o Claude real depois do merge: com o sonnet, a resposta voltou a quem perguntou 3 de 3 vezes, uma delas após queda.
 - Guia de uso para o Claude: vai no `instructions` do servidor MCP (`GUIA` em `src/claude/canal.ts`), até 2 KB, e vale em qualquer pasta. Provado com o Claude real.
-- Abas por projeto na janela: "Todos" e uma por pasta. Cada aba lembra os próprios terminais; trocar de aba não acorda chat.
+- Abas por projeto na janela: "Todos" e uma por pasta. Cada aba lembra os próprios terminais e, sem nenhum, abre um chat dela (`quemAbrir`). Fechar e renomear ficam em `config.abas`.
+- Primeiro uso em 29/12/2026: app instalado, 29 chats importados. Correções: "Precisa de você" sai em até 2 s pela leitura de `status`, tamanho do terminal, modo automático como padrão.
+- Permissão "Pode criar e ligar chats", por card e desligada de início: libera as ferramentas `criar` e `ligar`, só na pasta do card, com o modo dele e até 8 chats criados. Recusas em `src/claude/canal.ts`, limites em `criarPara` e `ligarPara` (`src/principal/central.ts`).
+- Uso do plano na barra lateral (`src/claude/uso.ts`): roda `claude -p /usage`, sem gastar tokens, ao abrir a janela e a cada 5 minutos com ela aberta. O formato do texto não é documentado; se mudar, o medidor some.
+- "Ligar a..." lista só os chats da mesma pasta; arrastar um card sobre o outro liga pastas diferentes.
+- Bolas na aba: verde piscando com chat rodando, azul com chat que terminou fora da tela (`terminou`, só na memória do app; some ao abrir o chat).
+- O guia também manda testar no Docker, sem venv, e limpar só o que o chat criou.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Piloto: instalar, importar os chats do nodeterm e usar por um dia. Falta a prova de 4 horas ligado.
+Piloto em curso com o app instalado. Instalar a versão do PR 5 (fecha o app e os chats, que voltam sozinhos) e seguir usando. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
 - O nodeterm é BUSL-1.1: não copiar nem adaptar código dele.
@@ -25,6 +31,8 @@ Piloto: instalar, importar os chats do nodeterm e usar por um dia. Falta a prova
 - O Electron 45 baixa o binário na primeira execução. Rodar `npx install-electron` antes do E2E, senão os testes disputam o download.
 - Com a CPU em 100%, o Windows leva dezenas de segundos para soltar um Electron que já saiu. Acontece até com um app vazio.
 - Briefing passado pelo nodeterm com `--prompt-file` no Windows chega cortado na primeira aspa dupla. Não usar aspas duplas nele.
+- O `status` da sessão vai a `waiting` com uma pergunta na tela, mas fica em `busy` por alguns segundos antes; só vale como respondida depois de o app ter visto `waiting`.
+- A thread do node-pty que lê a saída pode falhar com `EPIPE` ao fechar; sem ouvinte, o erro sobe ao processo principal. Pode explicar os fechamentos de 24/12, sem prova.
 - O Claude não avisa quando a pessoa interrompe com Esc; o app lê `status` em `~/.claude/sessions/<pid>.json`, que não é documentado.
 - O console do Windows passa texto colado aos poucos. Com a CPU cheia, 400 caracteres já levaram 31 s; por isso o app espera 90 s antes de colar de novo.
 - Em 24/12/2026, com a máquina cheia, dois apps de teste fecharam juntos às 14:27 sem registro de quebra, e um abortou ao sair às 14:32 com o depurador do Playwright preso. Nenhum dos dois se repetiu. Se voltar, rodar o E2E com `DEBUG=pw:browser`, que mostra o código de saída.
@@ -33,3 +41,6 @@ Piloto: instalar, importar os chats do nodeterm e usar por um dia. Falta a prova
 - As janelas do E2E aparecem na tela: clicar ou fechar uma delas muda o teste. Em 29/12/2026 "a mensagem acorda o chat que dorme" falhou uma vez com o card de novo acordado e passou 4 de 4 repetições; um clique explicaria, mas não foi provado.
 - O app empacotado ignora `CENTRAL_TESTE`: abrir `dist/win-unpacked` usa `%APPDATA%` de verdade e o cadastra no início do Windows. Para testar, passar `--user-data-dir` com um banco em que `iniciaComWindows` é falso.
 - Não gerar o instalador junto com o E2E: a carga estoura os prazos.
+- O vitest roda no Node da máquina, e o app no Node do Electron: o `node:sqlite` dos dois trata o caractere nulo de forma diferente. Por isso nome com caractere de controle é recusado no contrato.
+- Antes de migrar, o banco é copiado para `central.db.v<versão>.bak`, ao lado do original.
+- O chat criado por outro herda o modo gravado no card, e não o que a pessoa trocou com Shift+Tab no terminal.

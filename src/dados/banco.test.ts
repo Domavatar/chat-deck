@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { novoCardSchema } from '../nucleo/contratos'
 import { abrirBanco, type Banco } from './banco'
@@ -123,4 +124,47 @@ it('a confirmação só vale para o destino, e a falha pode ser tentada de novo'
   expect(banco.mensagensEmEntrega().map((m) => m.id)).toEqual([id])
   banco.confirmarMensagem(id, b)
   expect(banco.mensagensEsperando().size).toBe(0)
+})
+
+it('guarda o nome e o fechamento das abas', () => {
+  const abas = { loja: { nome: 'Site', fechada: true } }
+  banco.gravarConfig({ abas })
+  expect(banco.lerConfig()).toEqual({ iniciaComWindows: true, minutosParaDormir: 30, abas })
+})
+
+it('quem vem da versão 1 passa a abrir em automático, e só quem estava no padrão antigo', () => {
+  const [a, b] = par()
+  banco.mudarCard(a, { modoPermissao: 'default' })
+  banco.mudarCard(b, { modoPermissao: 'plan' })
+  banco.fechar()
+  const antigo = new DatabaseSync(join(dir, 'central.db'))
+  antigo.exec('ALTER TABLE cards DROP COLUMN pode_criar_chats; ALTER TABLE cards DROP COLUMN criado_por; PRAGMA user_version = 1')
+  antigo.close()
+  banco = abrirBanco(join(dir, 'central.db'))
+  expect([a, b].map((id) => banco.obterCard(id)?.modoPermissao)).toEqual(['auto', 'plan'])
+  const copia = new DatabaseSync(join(dir, 'central.db.v1.bak'))
+  expect(copia.prepare('SELECT modo_permissao AS modo FROM cards WHERE id = ?').get(a)).toEqual({ modo: 'default' })
+  copia.close()
+  banco.mudarCard(a, { modoPermissao: 'default' })
+  reabrir()
+  expect(banco.obterCard(a)?.modoPermissao).toBe('default')
+})
+
+it('a permissão de criar chats nasce desligada, e quem criou fica contado até o chat sair', () => {
+  const { id } = card('gerente')
+  expect(banco.obterCard(id)?.podeCriarChats).toBe(false)
+  banco.mudarCard(id, { podeCriarChats: true })
+  const novo = { nome: 'novo', pasta: 'C:\\x', modelo: null, modoPermissao: 'plan', sessaoId: null } as const
+  const criado = banco.criarCard(novo, id)
+  expect(criado.podeCriarChats).toBe(false)
+  expect([banco.quantosCriou(id), banco.quantosCriou(criado.id)]).toEqual([1, 0])
+  banco.apagarCard(id)
+  expect(banco.obterCard(criado.id)).not.toBeNull()
+})
+
+it('a conversa de antes do /clear continua sendo daquele card', () => {
+  const [a, b] = par()
+  banco.registrarSessao(a, 's1', null)
+  banco.registrarSessao(a, 's2', null)
+  expect([banco.conversaDeOutro('s1', b), banco.conversaDeOutro('s1', a), banco.conversaDeOutro('s3', b)]).toEqual([true, false, false])
 })

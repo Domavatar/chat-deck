@@ -105,3 +105,9 @@ it('tira as marcas de outra sessão e conserva a configuração da pessoa', () =
     CENTRAL_TOKEN: 'token-novo',
   })
 })
+
+it('só o card com a permissão usa criar e ligar sem o terminal perguntar', () => {
+  const liberadas = (podeCriarChats: boolean) => argumentosDoClaude({ card: { ...card, podeCriarChats }, sessaoId: 's', retomar: false, arquivoDeConfiguracao: 'c', arquivoMcp: 'm' }).find((a) => a.startsWith('--allowedTools='))
+  expect(liberadas(true)).toContain('mcp__central__criar,mcp__central__ligar')
+  expect(liberadas(false)).not.toContain('criar')
+})
