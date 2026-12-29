@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -40,6 +40,12 @@ vi.mock('../claude/terminal', () => ({
 vi.mock('../claude/transcricao', async (original) => ({
   ...(await original<object>()),
   ultimaFrase: (caminho: string) => new Promise<string>((achar) => leituras.push({ caminho, achar })),
+}))
+
+const emOutroPrograma = new Set<string>()
+vi.mock('../claude/importacao', async (original) => ({
+  ...(await original<object>()),
+  abertaEmOutroClaude: async (_pasta: string, sessaoId: string) => emOutroPrograma.has(sessaoId),
 }))
 
 const SESSAO = '2b0b4c0e-6f0a-4b51-9d55-0f6f3c2f6a1'
@@ -144,4 +150,28 @@ it('a janela recebe cada pedaço uma vez, em ordem, ao abrir, fechar, reabrir e 
   expect(saidas.join('')).toBe('abcdghadeus')
   await new Promise((pronto) => setTimeout(pronto, 60))
   expect(saidas.join('')).toBe('abcdghadeus')
+})
+
+it('apagar em definitivo leva as conversas do card, também as de antes de um /clear, e só elas', async () => {
+  const projeto = join(pasta, 'claude', 'projects', 'C--loja')
+  mkdirSync(join(projeto, 'memory'), { recursive: true })
+  const arquivo = (numero: number) => join(projeto, `${SESSAO}${numero}.jsonl`)
+  for (const numero of [1, 2, 3, 4]) writeFileSync(arquivo(numero), 'x')
+  mkdirSync(join(projeto, `${SESSAO}1`, 'subagents'), { recursive: true })
+  const [primeiro, outro, soCard] = [criar(1, true), criar(2, true), criar(3, true)]
+  banco.registrarSessao(primeiro!, `${SESSAO}4`, 'C:\\fora\\do\\claude.jsonl')
+  await central.iniciar()
+
+  emOutroPrograma.add(`${SESSAO}4`)
+  await expect(central.apagarCard(primeiro!, true)).rejects.toThrow('aberta em outro programa')
+  expect(banco.obterCard(primeiro!)).not.toBeNull()
+  expect(existsSync(arquivo(1))).toBe(true)
+  emOutroPrograma.clear()
+
+  await central.apagarCard(primeiro!, true)
+  await central.apagarCard(soCard!)
+  expect(banco.listarCards().map((card) => card.id)).toEqual([outro])
+  expect([1, 2, 3, 4].map((numero) => existsSync(arquivo(numero)))).toEqual([false, true, true, false])
+  expect(existsSync(join(projeto, `${SESSAO}1`))).toBe(false)
+  expect(existsSync(join(projeto, 'memory'))).toBe(true)
 })

@@ -435,3 +435,59 @@ it('o + pede a pasta: projeto novo abre o diálogo, e o que já existe só abre 
   expect(screen.getByRole('button', { name: 'blog' }).getAttribute('aria-pressed')).toBe('true')
   localStorage.clear()
 })
+
+const tresProjetos = () => [
+  { ...card('1', 'api'), pasta: 'C:\\projetos\\loja', ordem: 0 },
+  { ...card('2', 'site'), pasta: 'C:\\projetos\\blog', ordem: 1 },
+  { ...card('3', 'app'), pasta: 'C:\\projetos\\horta', ordem: 2 },
+  { ...card('4', 'caixa'), pasta: 'C:\\projetos\\loja', ordem: 3 },
+]
+const nomesDasAbas = () => [...document.querySelectorAll('.nome-da-aba')].map((botao) => botao.textContent)
+
+it('arrastar a aba ou usar Ctrl+Shift+seta muda a ordem, também em Todos, sem perder o nome', async () => {
+  const central = centralQueGuarda(tresProjetos())
+  await central.configurar({ abas: { horta: { nome: 'Horta da vó' } } })
+  render(<App central={central} />)
+  await screen.findByRole('button', { name: 'loja' })
+  expect(nomesDasAbas()).toEqual(['Todos', 'loja', 'blog', 'Horta da vó'])
+  const aba = (nome: string) => abas().getByRole('button', { name: nome }).closest('.aba')!
+  const dados = new Map<string, string>()
+  const dataTransfer = { setData: (t: string, v: string) => dados.set(t, v), getData: (t: string) => dados.get(t) ?? '', get types() { return [...dados.keys()] } }
+  const arrastar = async (de: string, para: string) => {
+    fireEvent.dragStart(aba(de), { dataTransfer })
+    fireEvent.dragOver(aba(para), { dataTransfer })
+    await act(async () => void fireEvent.drop(aba(para), { dataTransfer }))
+  }
+  await arrastar('Horta da vó', 'loja')
+  expect(nomesDasAbas()).toEqual(['Todos', 'Horta da vó', 'loja', 'blog'])
+  await arrastar('Horta da vó', 'blog')
+  expect(nomesDasAbas()).toEqual(['Todos', 'loja', 'blog', 'Horta da vó'])
+  await arrastar('loja', 'Todos')
+  expect(nomesDasAbas()).toEqual(['Todos', 'loja', 'blog', 'Horta da vó'])
+  const tecla = (nome: string, key: string) => act(async () => void fireEvent.keyDown(abas().getByRole('button', { name: nome }), { key, ctrlKey: true, shiftKey: true }))
+  await tecla('blog', 'ArrowLeft')
+  await tecla('blog', 'ArrowLeft')
+  expect(nomesDasAbas()).toEqual(['Todos', 'blog', 'loja', 'Horta da vó'])
+  expect([...document.querySelectorAll('nav section')].map((secao) => secao.getAttribute('aria-label')).filter((nome) => nome !== 'Uso do Claude')).toEqual(['blog', 'loja', 'Horta da vó'])
+})
+
+it('apaga um projeto inteiro em Todos, e a conversa só quando a pessoa marca', async () => {
+  const cards = tresProjetos()
+  const { central } = centralDeMentira([{ ...cards[0]!, atividade: 'trabalhando' }, ...cards.slice(1)])
+  const configurar = vi.fn(async () => {})
+  const abasGravadas = { loja: { nome: 'Site', posicao: 1 }, blog: { posicao: 0 } }
+  render(<App central={{ ...central, configurar, estado: async () => ({ ...(await central.estado()), abas: abasGravadas }) }} />)
+  await clicar('Apagar o projeto Site')
+  const dialogo = within(screen.getByRole('dialog'))
+  expect(dialogo.getByText('1 chat está trabalhando e será interrompido.')).toBeTruthy()
+  central.apagarCard.mockRejectedValueOnce(new Error('aberta em outro programa'))
+  await act(async () => void fireEvent.click(dialogo.getByRole('button', { name: 'Apagar' })))
+  expect(central.apagarCard.mock.calls).toEqual([['1', false], ['4', false]])
+  expect(dialogo.getByText('aberta em outro programa')).toBeTruthy()
+  expect(configurar).not.toHaveBeenCalled()
+  fireEvent.click(dialogo.getByRole('checkbox'))
+  await act(async () => void fireEvent.click(dialogo.getByRole('button', { name: 'Apagar em definitivo' })))
+  expect(central.apagarCard.mock.calls.slice(2)).toEqual([['1', true], ['4', true]])
+  expect(configurar).toHaveBeenCalledExactlyOnceWith({ abas: { blog: { posicao: 0 } } })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

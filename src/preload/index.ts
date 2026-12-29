@@ -14,7 +14,7 @@ const central: Central = {
   aoMudar: (ouvinte) => ouvir<[EstadoDaTela]>('mudou', ouvinte),
   criarCard: (novo) => pedir('criarCard', novo),
   mudarCard: (id, mudanca) => pedir('mudarCard', id, mudanca),
-  apagarCard: (id) => pedir('apagarCard', id),
+  apagarCard: (id, comConversa = false) => pedir('apagarCard', id, comConversa),
   ligar: (a, b) => pedir('ligar', a, b),
   desligar: (a, b) => pedir('desligar', a, b),
   acordar: (id) => pedir('acordar', id),

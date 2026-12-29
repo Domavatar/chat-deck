@@ -54,7 +54,7 @@ export function NovoChat({ central, pastaInicial, projetoNovo, aoCriar, aviso, t
       <form onSubmit={criar}>
         <label>
           {projetoNovo ? 'Nome do primeiro chat' : 'Nome'}
-          <input name="nome" required maxLength={80} autoFocus />
+          <input name="nome" required maxLength={80} placeholder="uma ou duas palavras" autoFocus />
         </label>
         <label>
           Pasta
@@ -129,22 +129,50 @@ export function Renomear({ titulo, atual, aoSalvar, aviso, tentar, aoFechar }: P
   )
 }
 
-export function Apagar({ card, central, aviso, tentar, aoFechar }: Comum & { card: CardNaTela; central: Central }) {
+interface PropsDoApagar extends Comum {
+  nome: string
+  cards: CardNaTela[]
+  central: Central
+  aoApagar?: () => Promise<unknown>
+}
+
+export function Apagar({ nome, cards, central, aoApagar, aviso, tentar, aoFechar }: PropsDoApagar) {
+  const [comConversa, setComConversa] = useState(false)
+  const [apagando, setApagando] = useState(false)
+  const varios = cards.length > 1
+  const trabalhando = cards.filter((card) => card.atividade === 'trabalhando').length
+
+  async function apagar() {
+    setApagando(true)
+    const apagou = await tentar(async () => {
+      const respostas = await Promise.allSettled(cards.map((card) => central.apagarCard(card.id, comConversa)))
+      const falha = respostas.find((resposta) => resposta.status === 'rejected')
+      if (falha) throw falha.reason
+      await aoApagar?.()
+    })
+    setApagando(false)
+    if (apagou) aoFechar()
+  }
+
   return (
-    <Dialogo titulo={`Apagar ${card.nome}?`} aviso={aviso} aoFechar={aoFechar}>
-      <p>O card e as ligações dele somem daqui. A conversa continua nos arquivos do Claude.</p>
+    <Dialogo titulo={`Apagar ${nome}?`} aviso={aviso} aoFechar={aoFechar}>
+      <p>{varios ? `Os ${cards.length} chats e as ligações deles somem daqui.` : 'O chat e as ligações dele somem daqui.'} Os arquivos da pasta do projeto não mudam.</p>
+      {trabalhando > 0 && (
+        <p>
+          <strong>{trabalhando === 1 ? '1 chat está trabalhando e será interrompido.' : `${trabalhando} chats estão trabalhando e serão interrompidos.`}</strong>
+        </p>
+      )}
+      <label className="marcar">
+        <input type="checkbox" checked={comConversa} disabled={apagando} onChange={(e) => setComConversa(e.target.checked)} />
+        {varios ? 'Apagar também as conversas do Claude' : 'Apagar também a conversa do Claude'}
+      </label>
+      <p>{comConversa ? 'Não dá para desfazer.' : 'Sem marcar, o que foi conversado continua nos arquivos do Claude.'}</p>
       <div className="botoes">
         <button type="button" onClick={aoFechar} autoFocus>
           Cancelar
         </button>
-        <button
-          type="button"
-          className="perigo"
-          onClick={async () => {
-            if (await tentar(() => central.apagarCard(card.id))) aoFechar()
-          }}
-        >
-          Apagar
+        <button type="button" className="perigo" disabled={apagando} onClick={apagar}>
+          {apagando ? 'Apagando...' : comConversa ? 'Apagar em definitivo' : 'Apagar'}
         </button>
       </div>
     </Dialogo>

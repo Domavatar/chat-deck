@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -376,4 +376,33 @@ test('com a permissão, um chat fecha o ligado que terminou, e nunca o que traba
   await chega('Beta', 'pausado')
   await frase('Alfa').toContain('foi fechado')
   expect(await card('Beta')).toMatchObject({ pausado: true, ligadoA: [a] })
+})
+
+test('a aba arrastada muda de lugar, e apagar o projeto em definitivo leva a conversa', async () => {
+  const outra = join(pasta, 'horta')
+  mkdirSync(outra)
+  await cria('Alfa')
+  await tela.evaluate((p) => window.central.criarCard({ nome: 'Longe', pasta: p, modelo: null, modoPermissao: 'default', sessaoId: null }), outra)
+  await chega('Alfa', 'parado')
+  await chega('Longe', 'parado')
+  await digita((await card('Longe')).id, 'conversa velha')
+  await frase('Longe').toBe('ouvi: conversa velha')
+  await digita((await card('Alfa')).id, 'conversa que fica')
+  await frase('Alfa').toBe('ouvi: conversa que fica')
+  const arquivo = async (nome: string) => join(pasta, 'claude', 'projects', 'teste', `${(await card(nome)).sessaoId}.jsonl`)
+  const [velha, fica] = [await arquivo('Longe'), await arquivo('Alfa')]
+  expect([existsSync(velha), existsSync(fica)]).toEqual([true, true])
+
+  const abas = tela.locator('.aba')
+  await expect(abas.last()).toContainText('horta')
+  await abas.last().dragTo(abas.nth(1))
+  await expect(abas.nth(1)).toContainText('horta')
+  expect((await estado()).abas?.['horta']?.posicao).toBe(0)
+
+  await tela.getByRole('button', { name: 'Apagar o projeto horta' }).click()
+  await tela.getByLabel('Apagar também a conversa do Claude').check()
+  await tela.getByRole('button', { name: 'Apagar em definitivo' }).click()
+  await expect(tela.getByRole('dialog')).toBeHidden({ timeout: 30_000 })
+  expect((await estado()).cards.map((c) => c.nome)).toEqual(['Alfa'])
+  expect([existsSync(velha), existsSync(fica)]).toEqual([false, true])
 })

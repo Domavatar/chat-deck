@@ -78,7 +78,7 @@ const FERRAMENTAS_DA_EQUIPE = {
   criar: {
     description: 'Cria um chat na pasta deste, já ligado a ele, e devolve o id. Só com a permissão da pessoa.',
     argumentos: z.strictObject({
-      nome: novoCardSchema.shape.nome,
+      nome: novoCardSchema.shape.nome.describe('Uma ou duas palavras simples que digam o papel do chat, como "Design" ou "Testes". Sem o nome do projeto'),
       conversa: idSchema.optional().describe('Id de uma conversa salva desta pasta, para continuar em vez de começar do zero'),
       mensagem: texto.optional().describe('Primeiro pedido, com todo o contexto: o chat novo não vê esta conversa'),
     }),
@@ -104,6 +104,7 @@ Use estas ferramentas quando a pessoa citar outro chat pelo nome, ou quando o qu
 - \`ler\`: mostra as últimas mensagens de outro chat, sem interrompê-lo. Prefira esta para saber o andamento.
 - \`enviar\`: manda um pedido ou uma resposta. O outro chat não vê esta conversa: escreva o pedido completo, com caminhos e contexto, e diga se espera resposta.
 - \`criar\`, \`ligar\` e \`fechar\`: abrem um chat nesta pasta, ligam este a um que já existe nela, ou encerram um ligado que terminou. Dependem de permissão da pessoa neste card; use quando ela pedir.
+Dê a chats e a subagentes nomes de uma ou duas palavras, simples de entender, como "Design" ou "Testes".
 
 Depois de enviar, termine o turno. A mensagem fica guardada e chega mesmo que o outro esteja ocupado ou dormindo; a resposta chega aqui sozinha, como mensagem nova. Não repita o envio nem fique consultando.
 A pessoa não quer ver a conversa entre os chats: não copie as mensagens na resposta, só diga em uma frase o que pediu ou o que mudou.

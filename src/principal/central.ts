@@ -5,7 +5,7 @@ import { abrirCanal, RecusaDoCanal, type Canal, type PedidoDeChat } from '../cla
 import { ambienteDoClaude, argumentosDoClaude } from '../claude/comando'
 import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa, statusDaSessao } from '../claude/importacao'
 import { abrirTerminal, type Terminal } from '../claude/terminal'
-import { acharTranscricao, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
+import { acharTranscricao, apagarConversa, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
 import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
@@ -208,12 +208,31 @@ export class CentralDeChats {
     this.mudou()
   }
 
-  async apagarCard(id: string): Promise<void> {
-    this.vivo(id).apagando = true
+  async apagarCard(id: string, comConversa = false): Promise<void> {
+    const vivo = this.vivo(id)
+    vivo.apagando = true
     await this.dormir(id)
+    if (comConversa) {
+      try {
+        await this.apagarConversasDe(id)
+      } catch (erro) {
+        vivo.apagando = false
+        throw erro
+      }
+    }
     this.vivos.delete(id)
     this.o.banco.apagarCard(id)
     this.mudou()
+  }
+
+  private async apagarConversasDe(id: string): Promise<void> {
+    const conversas = this.o.banco.conversasDe(id).filter((conversa) => !this.o.banco.conversaDeOutro(conversa, id))
+    for (const conversa of conversas) {
+      if (await abertaEmOutroClaude(this.o.pastaDoClaude, conversa)) {
+        throw new RecusaDoCanal(`A conversa de "${this.card(id).nome}" está aberta em outro programa. Feche lá e tente de novo.`)
+      }
+    }
+    for (const conversa of conversas) await apagarConversa(conversa, this.o.pastaDoClaude)
   }
 
   ligar(a: string, b: string): void {

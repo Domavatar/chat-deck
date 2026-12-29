@@ -5,7 +5,7 @@ import { mesmaPasta } from '../nucleo/regras'
 import { Terminal } from './Terminal'
 import { agrupar, andamento, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, MODOS, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
-type Aberto = { tipo: 'config' | 'atualizar' } | { tipo: 'novo'; projeto?: string } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
+type Aberto = { tipo: 'config' | 'atualizar' } | { tipo: 'novo'; projeto?: string } | { tipo: 'aba' | 'apagar-projeto'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -14,6 +14,7 @@ interface Terminais {
 }
 
 const ARRASTADO = 'application/x-card'
+const ABA_ARRASTADA = 'application/x-aba'
 /** Com mais ligados que isto, a lista já começa recolhida. */
 const LIGADOS_A_VISTA = 3
 const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
@@ -30,6 +31,7 @@ export function App({ central }: { central: Central }) {
   const [recolhidos, setRecolhidos] = useState<string[]>(() => JSON.parse(localStorage.getItem('recolhidos') ?? '[]'))
   const [cardEmFoco, setCardEmFoco] = useState<string | null>(null)
   const [dialogo, setDialogo] = useState<Aberto | null>(null)
+  const [abaSobre, setAbaSobre] = useState<string | null>(null)
 
   const falhar = useCallback((e: unknown) => setErro(textoDoErro(e)), [])
   const tentar: Tentar = async (pedido) => {
@@ -52,7 +54,8 @@ export function App({ central }: { central: Central }) {
 
   const cards = estado?.cards ?? []
   const porId = new Map(cards.map((card) => [card.id, card]))
-  const projetos = agrupar(cards)
+  const posicao = (projeto: string) => estado?.abas?.[projeto]?.posicao ?? Number.MAX_SAFE_INTEGER
+  const projetos = agrupar(cards).sort(([a], [b]) => posicao(a) - posicao(b))
   const nomeDaAba = (projeto: string) => estado?.abas?.[projeto]?.nome ?? projeto
   const estaFechada = (projeto: string) => estado?.abas?.[projeto]?.fechada ?? false
   const comAba = projetos.filter(([projeto]) => !estaFechada(projeto))
@@ -87,6 +90,20 @@ export function App({ central }: { central: Central }) {
 
   const mudarAba = (projeto: string, mudanca: Abas[string]) =>
     central.configurar({ abas: { ...estado?.abas, [projeto]: { ...estado?.abas?.[projeto], ...mudanca } } })
+
+  /** A aba levada fica no lugar da outra, que anda para o lado. */
+  async function moverAba(levada: string, lugar: string) {
+    const ordem = projetos.map(([projeto]) => projeto)
+    const de = ordem.indexOf(levada)
+    const para = ordem.indexOf(lugar)
+    if (de < 0 || para < 0 || de === para) return
+    ordem.splice(para, 0, ...ordem.splice(de, 1))
+    const posicoes = ordem.map((projeto, posicao) => [projeto, { ...estado?.abas?.[projeto], posicao }])
+    await central.configurar({ abas: { ...estado?.abas, ...Object.fromEntries(posicoes) } })
+  }
+
+  /** Sem isto, um projeto novo na mesma pasta herdaria o nome e a aba fechada do apagado. */
+  const esquecerAba = (projeto: string) => central.configurar({ abas: Object.fromEntries(Object.entries(estado?.abas ?? {}).filter(([outro]) => outro !== projeto)) })
 
   function trocarDeAba(projeto: string) {
     if (projeto === aba) return
@@ -141,13 +158,36 @@ export function App({ central }: { central: Central }) {
             const nome = projeto === TODOS ? 'Todos' : nomeDaAba(projeto)
             const ativa = projeto === aba
             return (
-              <div key={projeto} className={ativa ? 'aba ativa' : 'aba'}>
+              <div
+                key={projeto}
+                className={['aba', ativa && 'ativa', abaSobre === projeto && 'sobre'].filter(Boolean).join(' ')}
+                draggable={projeto !== TODOS}
+                onDragStart={(e) => e.dataTransfer.setData(ABA_ARRASTADA, projeto)}
+                onDragOver={(e) => {
+                  if (projeto === TODOS || !e.dataTransfer.types.includes(ABA_ARRASTADA)) return
+                  e.preventDefault()
+                  setAbaSobre(projeto)
+                }}
+                onDragLeave={() => setAbaSobre(null)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setAbaSobre(null)
+                  void tentar(() => moverAba(e.dataTransfer.getData(ABA_ARRASTADA), projeto))
+                }}
+                onKeyDown={(e) => {
+                  const lado = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+                  if (!lado || !e.ctrlKey || !e.shiftKey || projeto === TODOS) return
+                  e.preventDefault()
+                  const vizinha = comAba[comAba.findIndex(([outro]) => outro === projeto) + lado]
+                  if (vizinha) void tentar(() => moverAba(projeto, vizinha[0]))
+                }}
+              >
                 <button
                   type="button"
                   className="nome-da-aba"
                   aria-pressed={ativa}
                   aria-label={resumo ? `${nome}, ${resumo}` : nome}
-                  title={resumo || undefined}
+                  title={[resumo, projeto !== TODOS && 'Arraste para mudar a ordem, ou use Ctrl+Shift+seta'].filter(Boolean).join('. ') || undefined}
                   onClick={() => trocarDeAba(projeto)}
                 >
                   {nome}
@@ -239,6 +279,17 @@ export function App({ central }: { central: Central }) {
                     Abrir aba
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-label={`Apagar o projeto ${nomeDaAba(projeto)}`}
+                  title="Apagar todos os chats deste projeto"
+                  onClick={() => {
+                    setErro('')
+                    setDialogo({ tipo: 'apagar-projeto', projeto })
+                  }}
+                >
+                  Apagar
+                </button>
               </h2>
             )}
             <ul hidden={aba === TODOS && estaRecolhido(projeto)}>
@@ -326,7 +377,16 @@ export function App({ central }: { central: Central }) {
       {dialogo?.tipo === 'atualizar' && estado?.atualizacao && (
         <Atualizar {...comum} central={central} versao={estado.atualizacao} trabalhando={cards.filter((card) => card.atividade === 'trabalhando').length} />
       )}
-      {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} card={doDialogo} central={central} />}
+      {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} nome={doDialogo.nome} cards={[doDialogo]} central={central} />}
+      {dialogo?.tipo === 'apagar-projeto' && (
+        <Apagar
+          {...comum}
+          nome={`o projeto ${nomeDaAba(dialogo.projeto)}`}
+          cards={projetos.find(([projeto]) => projeto === dialogo.projeto)?.[1] ?? []}
+          central={central}
+          aoApagar={() => esquecerAba(dialogo.projeto)}
+        />
+      )}
       {doDialogo && dialogo?.tipo === 'ligar' && (
         <Ligar
           {...comum}
