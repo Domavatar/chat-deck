@@ -24,13 +24,18 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Link do terminal abre no navegador (só http e https); o endereço aparece ao passar o mouse.
 - Atualização pela tela: `npm run instalador` entrega o instalador em `%APPDATA%\central-de-chats\atualizacao`, o app vê em até 30 s e mostra o botão. Só avisa se a versão do `package.json` subiu: subir a cada entrega.
 - O guia também manda testar no Docker, sem venv, e limpar só o que o chat criou.
+- Abas em qualquer ordem: arrastar, ou Ctrl+Shift+seta. A posição fica em `config.abas` e vale também em "Todos"; projeto novo entra no fim.
+- Apagar em definitivo: a caixa do diálogo, desmarcada de início, apaga o `.jsonl` e a pasta de cada conversa do card, com o caminho montado pelo id (`apagarConversa`). Recusa se a conversa estiver aberta em outro programa. "Todos" tem Apagar por projeto. O histórico de prompts e as cópias de arquivos em `~/.claude` ficam.
+- O guia pede nomes de uma ou duas palavras para chats e subagentes.
 - Desempenho (medidas e propostas em `docs/planos/desempenho.md`): a bola pisca 3 vezes e fica acesa, os chats abrem sem esperar as últimas frases, a conversa é lida só pelo fim, a saída do terminal é juntada por até 16 ms (`src/principal/saida.ts`) e fechar o app usa um `taskkill` só. A pessoa decidiu manter o tempo de dormir em 30 minutos.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Versão 0.4.0 (desempenho) entregue pelo botão de atualizar em 29/12/2026, no PR de `feat/desempenho`, com `npm run check` (110) e E2E (22) passando: conferir se o botão instala e se os chats voltam. Depois de instalar, medir a subida e a CPU da janela no app de verdade.
+Versão 0.5.0 em `feat/ordem-e-apagar`: ordem das abas, apagar chat ou projeto em definitivo, nomes curtos e README. A pessoa instala pelo botão de atualizar e avisa; conferir então a versão, os chats e, no app de verdade, a subida e a CPU da janela, que ainda não foram medidas desde a 0.4.0.
 
-A 0.3.0 está na `main` (PR 7) e instalada pelo botão de atualizar em 29/12/2026: 39 cards, 15 ligações, e voltaram os 21 chats ativos cuja pasta existe. Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
+O chat "Canvas de UI/UX da Central" monta no claude.ai o canvas das telas atuais; a pessoa pede as alterações direto nele. Quando ela aprovar o canvas, abrir o chat "Frontend" para levar o desenho ao código, com branch e PR próprios. Pedidos de aprovação ficam no chat gerente.
+
+Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
 - Com a CPU em 100%, o `taskkill` leva 2 s sozinho e já passou de 20 s na disputa. O `encerrar` espera 9 s (eram 5) e segue; o teste da árvore ainda pode falhar com a máquina cheia. Trocar o método está com o chat de desempenho.

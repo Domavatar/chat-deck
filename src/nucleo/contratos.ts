@@ -94,8 +94,8 @@ export interface CardNaTela extends Card {
   terminou?: boolean
 }
 
-/** Por nome de projeto. Quem não aparece aqui tem a aba aberta, com o nome da pasta. */
-const abasSchema = z.record(z.string().min(1).max(260), z.strictObject({ nome: nome.optional(), fechada: z.boolean().optional() }))
+/** Por nome de projeto. Quem não aparece aqui tem a aba aberta, com o nome da pasta, depois das que têm posição. */
+const abasSchema = z.record(z.string().min(1).max(260), z.strictObject({ nome: nome.optional(), fechada: z.boolean().optional(), posicao: z.number().int().min(0).optional() }))
 export type Abas = z.infer<typeof abasSchema>
 
 interface JanelaDeUso {
@@ -157,7 +157,8 @@ export interface Central {
   aoMudar(ouvinte: (estado: EstadoDaTela) => void): () => void
   criarCard(novo: NovoCard): Promise<string>
   mudarCard(id: string, mudanca: MudancaDeCard): Promise<void>
-  apagarCard(id: string): Promise<void>
+  /** `comConversa` apaga também o arquivo da conversa no Claude, e não tem volta. */
+  apagarCard(id: string, comConversa?: boolean): Promise<void>
   ligar(a: string, b: string): Promise<void>
   desligar(a: string, b: string): Promise<void>
   acordar(id: string): Promise<void>

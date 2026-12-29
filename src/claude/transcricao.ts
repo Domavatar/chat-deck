@@ -1,4 +1,4 @@
-import { open, readdir, stat } from 'node:fs/promises'
+import { open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
@@ -146,6 +146,16 @@ export async function pastaDaConversa(caminho: string): Promise<string | null> {
 }
 
 const ehArquivo = async (caminho: string) => (await stat(caminho).catch(() => null))?.isFile() ?? false
+
+/** O arquivo da conversa e a pasta ao lado, com o que os subagentes e as ferramentas guardaram. O caminho sai do id, e nunca do que um hook informou. */
+export async function apagarConversa(sessaoId: string, pastaDoClaude: string): Promise<void> {
+  if (!idSchema.safeParse(sessaoId).success) return
+  const projetos = join(pastaDoClaude, 'projects')
+  for (const projeto of await readdir(projetos).catch(() => [])) {
+    await rm(join(projetos, projeto, `${sessaoId}.jsonl`), { force: true })
+    await rm(join(projetos, projeto, sessaoId), { recursive: true, force: true })
+  }
+}
 
 /** `gravado` é onde a conversa estava da última vez, e evita procurar em todos os projetos. */
 export async function acharTranscricao(sessaoId: string, pastaDoClaude: string, gravado: string | null = null): Promise<string | null> {

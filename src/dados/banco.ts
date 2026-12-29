@@ -139,6 +139,10 @@ export function abrirBanco(caminho: string) {
     conversaDeOutro(sessaoId: string, id: string): boolean {
       return db.prepare('SELECT 1 FROM sessoes WHERE sessao_id = ? AND card_id <> ?').get(sessaoId, id) !== undefined
     },
+    /** Todas as conversas do card, também as de antes de um /clear. */
+    conversasDe(id: string): string[] {
+      return db.prepare('SELECT sessao_id FROM sessoes WHERE card_id = ?').all(id).map((linha) => linha.sessao_id as string)
+    },
     quantosCriou(id: string): number {
       return (db.prepare('SELECT COUNT(*) AS total FROM cards WHERE criado_por = ?').get(id) as { total: number }).total
     },

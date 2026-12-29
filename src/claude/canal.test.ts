@@ -268,6 +268,11 @@ it('o guia manda testar no Docker e limpar só o que o chat criou', async () => 
   expect(Buffer.byteLength(instructions)).toBeLessThanOrEqual(2048)
 })
 
+it('pede nomes curtos para os chats e subagentes que o Claude abrir', async () => {
+  const { instructions } = (await rpc(canal.registrar(A), 'initialize', { protocolVersion: '2025-06-18' })).result
+  expect(instructions).toContain('nomes de uma ou duas palavras')
+})
+
 it('o texto que o app devolve no envio vai ao Claude pela resposta do hook', async () => {
   const token = canal.registrar(A)
   expect(await (await postar('/hook', token, evento)).json()).toEqual({})
