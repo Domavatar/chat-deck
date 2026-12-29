@@ -78,18 +78,24 @@ it('acha a transcrição pelo id e recusa id que viraria caminho', async () => {
   expect(await acharTranscricao(id, join(pasta, 'nada'))).toBeNull()
 })
 
-it('a leitura cresce até achar o que falta, sem cortar linha nem letra', async () => {
-  const ferramenta = (letras: number) => linha('user', [{ type: 'tool_result', content: 'é'.repeat(letras) }])
-  for (const [antes, depois] of [[0, 10], [200_000, 100_000], [900_000, 700_000]] as const) {
-    // Um byte a mais por vez: o corte cai no meio do 'é' em algum deles.
-    for (const folga of ['', 'x']) {
-      writeFileSync(arquivo, linha('user', 'pergunta ção') + linha('assistant', texto('começo é')) + ferramenta(antes) + linha('assistant', texto('fim é')) + ferramenta(depois) + folga)
-      expect(await lerConversa(arquivo, 1)).toBe('Claude:\ncomeço é\nfim é')
-      expect(await lerConversa(arquivo, 2)).toBe('Pessoa:\npergunta ção\n\nClaude:\ncomeço é\nfim é')
-      expect(await ultimaFrase(arquivo)).toBe('fim é')
-      expect(await temConversa(arquivo)).toBe(true)
-    }
-  }
+const ferramenta = (letras: number) => linha('user', [{ type: 'tool_result', content: 'é'.repeat(letras) }])
+// Um byte a mais por vez: o corte cai no meio do 'é' em algum deles.
+it.each([
+  [0, 10, ''],
+  [0, 10, 'x'],
+  [200_000, 100_000, ''],
+  [200_000, 100_000, 'x'],
+  [900_000, 700_000, ''],
+  [900_000, 700_000, 'x'],
+])('a leitura cresce até achar o que falta, sem cortar linha nem letra: %i antes, %i depois, folga "%s"', async (antes, depois, folga) => {
+  writeFileSync(arquivo, linha('user', 'pergunta ção') + linha('assistant', texto('começo é')) + ferramenta(antes) + linha('assistant', texto('fim é')) + ferramenta(depois) + folga)
+  expect(await lerConversa(arquivo, 1)).toBe('Claude:\ncomeço é\nfim é')
+  expect(await lerConversa(arquivo, 2)).toBe('Pessoa:\npergunta ção\n\nClaude:\ncomeço é\nfim é')
+  expect(await ultimaFrase(arquivo)).toBe('fim é')
+  expect(await temConversa(arquivo)).toBe(true)
+})
+
+it('conversa só com aviso interno conta como vazia', async () => {
   writeFileSync(arquivo, linha('user', 'aviso', { isMeta: true }))
   expect(await temConversa(arquivo)).toBe(false)
 })
