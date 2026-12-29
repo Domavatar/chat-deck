@@ -16,7 +16,7 @@ interface Terminais {
 const ARRASTADO = 'application/x-card'
 const NENHUM: Terminais = { abertos: [], focado: null, vez: 0 }
 const TODOS = ''
-// Ao voltar a uma aba, estes não reabrem sozinhos.
+// Ao voltar a uma aba, estes não reabrem junto com os outros; se não sobrar nenhum, quemAbrir escolhe um.
 const FECHADOS = ['dormindo', 'pausado', 'falhou']
 
 export function App({ central }: { central: Central }) {
@@ -72,7 +72,7 @@ export function App({ central }: { central: Central }) {
     if (projeto === aba) return
     setTerminais(({ abertos: antes, focado, vez }) => {
       const lembrados = antes.filter((id) => !FECHADOS.includes(porId.get(id)?.atividade ?? 'dormindo'))
-      const primeiro = antes.length || projeto === TODOS ? undefined : quemAbrir(cards.filter((card) => nomeDaPasta(card.pasta) === projeto))
+      const primeiro = lembrados.length || projeto === TODOS ? undefined : quemAbrir(cards.filter((card) => nomeDaPasta(card.pasta) === projeto))
       const abertos = primeiro ? [primeiro.id] : lembrados
       return { abertos, focado: focado && abertos.includes(focado) ? focado : (abertos.at(-1) ?? null), vez }
     }, projeto)

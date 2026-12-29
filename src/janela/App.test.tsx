@@ -205,7 +205,10 @@ it('a aba mostra só o projeto dela, lembra os terminais e sobrevive à janela',
   expect(temCard('2')).toBe(false)
 })
 
-it.each(['dormindo', 'pausado'] as const)('voltar a uma aba não abre o chat %s', async (atividade) => {
+it.each([
+  ['dormindo', 1],
+  ['pausado', 0],
+] as const)('voltar a uma aba com o chat %s abre %i terminal', async (atividade, abre) => {
   const cards = deDoisProjetos()
   const { central } = centralDeMentira(cards)
   render(<App central={central} />)
@@ -216,7 +219,7 @@ it.each(['dormindo', 'pausado'] as const)('voltar a uma aba não abre o chat %s'
   const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
   act(() => avisar({ cards: [{ ...cards[0]!, atividade }, cards[1]!], iniciaComWindows: false, minutosParaDormir: 30 }))
   await clicar('loja')
-  expect(central.abrirTerminal).not.toHaveBeenCalled()
+  expect(central.abrirTerminal).toHaveBeenCalledTimes(abre)
 })
 
 it('a aba avisa quem precisa de você, e o chat novo nasce na pasta dela', async () => {
