@@ -23,7 +23,7 @@ App para Windows que reúne os chats do [Claude Code](https://code.claude.com/do
 - **Antigos à parte.** Chat que dorme ou está pausado vai para **Old chats**, e projeto fechado, para **Old projects**. De lá eles reabrem ou são apagados.
 - **Chats ligados.** Um chat lê o andamento do outro e manda pedidos. A mensagem espera se o destino estiver ocupado ou dormindo.
 - **Equipe de chats.** Com a sua permissão, dada card a card, um chat abre, liga e fecha outros na mesma pasta.
-- **Recuperação.** Cards, ligações e mensagens ficam gravados. Ao abrir, o app retoma cada conversa de onde parou.
+- **Recuperação.** Cards, ligações e mensagens ficam gravados. Ao abrir, o app retoma de onde pararam as conversas que estavam abertas; quem dormia continua dormindo.
 - **Economia de memória.** Chat parado dorme depois de 30 minutos e acorda com um clique ou uma mensagem. O tempo é configurável.
 - **Sinais na tela.** Dá para ver quem trabalha, quem terminou, quem precisa de você e quanto do plano do Claude já foi usado.
 - **Até quatro terminais lado a lado.**

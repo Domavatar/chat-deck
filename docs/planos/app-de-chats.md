@@ -11,6 +11,7 @@ Está pronto quando estas cinco afirmações passarem em teste:
 
 1. Com 4 chats e um terminal aberto, o app usa até 250 MB, e até 160 MB na bandeja (o nodeterm usa hoje cerca de 790 MB).
 2. Depois de ligar o computador, os chats voltam sozinhos, com a conversa, sem abrir projeto por projeto.
+   Decisão da pessoa em 29/12/2026: quem dormia continua dormindo. Acordam os que estavam abertos, os marcados como "Always awake" e os que têm mensagem esperando.
 3. Uma ligação feita entre dois chats continua valendo depois de fechar o app, reiniciar o PC, dar `/clear` ou dormir.
 4. Uma mensagem enviada a um chat ocupado, dormindo ou fechado é entregue quando ele puder receber.
 5. Derrubar o app no meio do uso não perde card, ligação nem mensagem.

@@ -50,8 +50,9 @@ export function deveDormir(chat: {
   )
 }
 
-export function quemAcordar(cards: Card[]): Card[] {
-  return cards.filter((card) => !card.pausado).sort((a, b) => a.ordem - b.ordem)
+/** Na subida, quem dormia continua dormindo, a não ser que a pessoa o queira sempre acordado ou haja mensagem para ele. */
+export function quemAcordar(cards: Card[], esperando: ReadonlyMap<string, number> = new Map()): Card[] {
+  return cards.filter((card) => !card.pausado && (!card.dormindo || card.sempreAcordado || esperando.has(card.id))).sort((a, b) => a.ordem - b.ordem)
 }
 
 export function podeEntregar({ atividade, temRascunho }: { atividade: Atividade; temRascunho: boolean }): boolean {

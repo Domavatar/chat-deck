@@ -29,13 +29,13 @@ function bancoDaVersao3() {
   banco.gravarConfig({ abas: { loja: { nome: 'Site', fechada: true, posicao: 2 } } })
   banco.fechar()
   const antigo = new DatabaseSync(caminho)
-  antigo.exec('ALTER TABLE cards DROP COLUMN aberto_em; PRAGMA user_version = 3')
+  antigo.exec('ALTER TABLE cards DROP COLUMN aberto_em; ALTER TABLE cards DROP COLUMN dormindo; PRAGMA user_version = 3')
   const cards = antigo.prepare('SELECT * FROM cards ORDER BY ordem').all()
   antigo.close()
   return { a, b, cards }
 }
 
-it('quem vem da versão 3 ganha a coluna e não perde nada', () => {
+it('quem vem da versão 3 ganha as colunas, sem ninguém dormindo, e não perde nada', () => {
   const { a, b, cards } = bancoDaVersao3()
   const banco = abrirBanco(caminho)
   expect(banco.listarCards().map((card) => card.abertoEm)).toEqual([null, null])
@@ -46,7 +46,7 @@ it('quem vem da versão 3 ganha a coluna e não perde nada', () => {
   banco.fechar()
 
   const migrado = new DatabaseSync(caminho)
-  expect(migrado.prepare('SELECT * FROM cards ORDER BY ordem').all()).toEqual(cards.map((card) => ({ ...card, aberto_em: null })))
+  expect(migrado.prepare('SELECT * FROM cards ORDER BY ordem').all()).toEqual(cards.map((card) => ({ ...card, aberto_em: null, dormindo: 0 })))
   migrado.close()
   const copia = new DatabaseSync(`${caminho}.v3.bak`)
   expect(copia.prepare('SELECT * FROM cards ORDER BY ordem').all()).toEqual(cards)

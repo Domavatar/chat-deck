@@ -106,12 +106,13 @@ export class CentralDeChats {
     this.relogio = setInterval(() => this.passada(), 5_000)
     this.vigia = setInterval(() => this.confereSessoes(), 2_000)
     this.mudou()
-    const fila = quemAcordar(banco.listarCards())
+    const fila = quemAcordar(banco.listarCards(), banco.mensagensEsperando())
     await Promise.all(
       Array.from({ length: INICIOS_JUNTOS }, async () => {
         for (let card = fila.shift(); card && !this.fechando; card = fila.shift()) {
-          // A fila é de quando o app subiu; a pessoa pode ter apagado ou pausado o card desde então.
-          if (banco.obterCard(card.id)?.pausado !== false) continue
+          // A fila é de quando o app subiu; a pessoa pode ter apagado, pausado ou posto o card para dormir desde então.
+          const agora = banco.obterCard(card.id)
+          if (!agora || quemAcordar([agora], banco.mensagensEsperando()).length === 0) continue
           await this.acordar(card.id).catch(() => undefined)
           await this.esperaInicio(card.id)
         }
@@ -262,14 +263,14 @@ export class CentralDeChats {
   async dormir(id: string): Promise<void> {
     const vivo = this.vivo(id)
     await vivo.inicio?.catch(() => undefined)
-    if (!vivo.terminal) {
-      vivo.atividade = this.card(id).pausado ? 'pausado' : 'dormindo'
-      return this.mudou()
-    }
-    const terminal = vivo.terminal
-    this.soltaTerminal(id, vivo)
-    vivo.atividade = this.card(id).pausado ? 'pausado' : 'dormindo'
+    const { pausado } = this.card(id)
+    // Antes de encerrar o Claude, para valer também depois de uma queda. Apagar passa por aqui, mas não é dormir.
+    if (!vivo.apagando) this.o.banco.marcarDormindo(id, !pausado)
+    const { terminal } = vivo
+    if (terminal) this.soltaTerminal(id, vivo)
+    vivo.atividade = pausado ? 'pausado' : 'dormindo'
     this.mudou()
+    if (!terminal) return
     vivo.fim = terminal.encerrar().finally(() => (vivo.fim = null))
     await vivo.fim
   }
@@ -387,6 +388,8 @@ export class CentralDeChats {
     vivo.iniciadoEm = Date.now()
     this.mudou()
     try {
+      // Já aqui: o chat que falha ao abrir não está dormindo.
+      this.o.banco.marcarDormindo(id, false)
       const card = this.card(id)
       let sessaoId = card.sessaoId ?? randomUUID()
       const limite = Date.now() + ESPERA_SESSAO_MS

@@ -102,7 +102,7 @@ const clicar = async (nome: string | RegExp) => {
 
 /** O jsdom não abre o popover, por isso `hidden`; a busca fica presa ao menu daquele botão. */
 const menuDe = async (nome: string) => {
-  const botao = await screen.findByRole('button', { name: `More options for ${nome}` })
+  const botao = await screen.findByLabelText(`More options for ${nome}`, { selector: 'button' })
   return within(document.getElementById(botao.getAttribute('popovertarget')!)!)
 }
 const clicarNoMenu = async (nome: string, item: string) => {
