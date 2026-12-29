@@ -34,11 +34,9 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Branch `feat/tres-colunas`, sem push: a interface nova está pronta, com os testes rápidos passando. Quando a pessoa avisar que é hora de lançar: subir a versão para 0.6.0, rodar a bateria inteira do E2E (nesta branch só rodaram casos avulsos), gerar o instalador, abrir o PR.
+Versão 0.6.0 em `feat/tres-colunas`, com PR aberto: a interface nova em três colunas. `npm run check` com 162 testes e E2E inteiro, 23 de 23, em 29/12/2026. Depois do merge, apagar a branch no GitHub e local.
 
-Olhar no lançamento: "o link do terminal abre no navegador" (falhou 1 de 3 com a máquina cheia, sem causa provada), a bandeja, a notificação do Windows e o seletor de pasta, que ninguém viu na tela nova.
-
-O app instalado ainda é o 0.3.0, e o instalador 0.5.0 já está entregue. A primeira subida da versão nova acorda todos os não pausados, porque o banco ainda não sabe quem dormia.
+A pessoa instala pelo botão de atualizar (o app dela ainda é o 0.3.0) e avisa. Conferir então a versão, os cards e as ligações, a pasta `atualizacao` apagada, a bandeja, a notificação do Windows e o seletor de pasta, que ninguém viu na tela nova. Essa primeira subida acorda todos os não pausados, porque o banco ainda não sabe quem dormia.
 
 Abertas com a pessoa: o nome do app (segue "Central de chats") e se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
 
