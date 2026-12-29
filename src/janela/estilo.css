@@ -104,7 +104,57 @@ button.perigo {
 .app {
   display: grid;
   grid-template-columns: clamp(250px, 28vw, 340px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
+}
+
+.abas {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.abas button {
+  flex-shrink: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-color: transparent;
+  border-width: 1px 1px 3px;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--fraco);
+}
+
+.abas button:focus-visible {
+  outline-offset: -2px;
+}
+
+.abas [aria-pressed='true'] {
+  background: var(--painel);
+  border-bottom-color: var(--destaque);
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.marca {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--chamado-fundo);
+  color: var(--chamado);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+nav,
+main {
+  grid-row: 2;
 }
 
 nav {
@@ -142,6 +192,11 @@ nav h2 {
   font-size: 12px;
   color: var(--fraco);
   overflow-wrap: anywhere;
+}
+
+/* Dentro de uma aba não há título, e o contorno do card focado encostaria no topo. */
+nav section > ul:first-child {
+  padding-top: 4px;
 }
 
 .card {

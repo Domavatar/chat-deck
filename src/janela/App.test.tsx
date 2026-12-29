@@ -42,6 +42,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   escritas.length = 0
 })
 
@@ -176,4 +177,53 @@ it('clicar acorda o card que dorme, e só ele', async () => {
   await clicar('api')
   expect(central.acordar).toHaveBeenCalledExactlyOnceWith('1')
   expect(central.abrirTerminal).toHaveBeenCalledWith('1', 80, 24)
+})
+
+const deDoisProjetos = () => [card('1', 'api'), { ...card('2', 'site'), pasta: 'C:\\projetos\\blog' }]
+const temCard = (nome: string) => document.querySelector(`#abrir-${nome}`) !== null
+
+it('com um projeto só não há abas', async () => {
+  render(<App central={centralDeMentira([card('1', 'api'), card('2', 'tela')]).central} />)
+  await screen.findByRole('button', { name: 'api' })
+  expect(screen.queryByRole('group', { name: 'Projetos' })).toBeNull()
+})
+
+it('a aba mostra só o projeto dela, lembra os terminais e sobrevive à janela', async () => {
+  const { central } = centralDeMentira(deDoisProjetos())
+  const { unmount } = render(<App central={central} />)
+  await clicar('loja')
+  expect([temCard('1'), temCard('2')]).toEqual([true, false])
+  await clicar('api')
+  await clicar('blog')
+  expect([temCard('1'), temCard('2')]).toEqual([false, true])
+  expect(screen.queryByRole('region', { name: 'Terminal de api' })).toBeNull()
+  await clicar('loja')
+  expect(screen.getByRole('region', { name: 'Terminal de api' })).toBeTruthy()
+  unmount()
+  render(<App central={central} />)
+  await screen.findByRole('button', { name: 'api' })
+  expect(temCard('2')).toBe(false)
+})
+
+it.each(['dormindo', 'pausado'] as const)('voltar a uma aba não abre o chat %s', async (atividade) => {
+  const cards = deDoisProjetos()
+  const { central } = centralDeMentira(cards)
+  render(<App central={central} />)
+  await clicar('loja')
+  await clicar('api')
+  await clicar('blog')
+  central.abrirTerminal.mockClear()
+  const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
+  act(() => avisar({ cards: [{ ...cards[0]!, atividade }, cards[1]!], iniciaComWindows: false, minutosParaDormir: 30 }))
+  await clicar('loja')
+  expect(central.abrirTerminal).not.toHaveBeenCalled()
+})
+
+it('a aba avisa quem precisa de você, e o chat novo nasce na pasta dela', async () => {
+  const [api, site] = deDoisProjetos()
+  const { central } = centralDeMentira([api!, { ...site!, atividade: 'precisa_de_voce' }])
+  render(<App central={central} />)
+  await clicar('blog, 1 chat precisa de você')
+  await clicar('Novo chat')
+  expect(screen.getByDisplayValue('C:\\projetos\\blog')).toBeTruthy()
 })

@@ -23,8 +23,14 @@ interface Comum {
   aoFechar: () => void
 }
 
-export function NovoChat({ central, aoCriar, aviso, tentar, aoFechar }: Comum & { central: Central; aoCriar: (id: string) => void }) {
-  const [pasta, setPasta] = useState('')
+interface PropsDoNovoChat extends Comum {
+  central: Central
+  pastaInicial: string
+  aoCriar: (id: string, pasta: string) => void
+}
+
+export function NovoChat({ central, pastaInicial, aoCriar, aviso, tentar, aoFechar }: PropsDoNovoChat) {
+  const [pasta, setPasta] = useState(pastaInicial)
 
   async function criar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -37,7 +43,7 @@ export function NovoChat({ central, aoCriar, aviso, tentar, aoFechar }: Comum & 
         modoPermissao: campos.get('modo') as CardNaTela['modoPermissao'],
         sessaoId: null,
       })
-      aoCriar(id)
+      aoCriar(id, pasta)
     })
   }
 
