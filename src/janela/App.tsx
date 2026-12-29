@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent } from 'react'
 import { MODOS_DE_PERMISSAO, type Abas, type CardNaTela, type Central, type EstadoDaTela, type Uso } from '../nucleo/contratos'
-import { Apagar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
+import { Apagar, Atualizar, Configuracoes, Ligar, NovoChat, Renomear, type Tentar } from './Dialogos'
 import { mesmaPasta } from '../nucleo/regras'
 import { Terminal } from './Terminal'
 import { agrupar, andamento, chamadoDoTopo, ESTADOS, MAXIMO_DE_TERMINAIS, MODOS, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
-type Aberto = { tipo: 'novo' | 'config' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
+type Aberto = { tipo: 'novo' | 'config' | 'atualizar' } | { tipo: 'aba'; projeto: string } | { tipo: 'ligar' | 'renomear' | 'apagar'; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -178,6 +178,18 @@ export function App({ central }: { central: Central }) {
             {chamadoDoTopo(cards)}
           </p>
         </div>
+        {estado?.atualizacao && (
+          <button
+            type="button"
+            className="principal atualizar"
+            onClick={() => {
+              setErro('')
+              setDialogo({ tipo: 'atualizar' })
+            }}
+          >
+            Atualizar para a versão {estado.atualizacao}
+          </button>
+        )}
         {estado?.uso && <MedidorDeUso uso={estado.uso} />}
         {naAba.map(([projeto, doProjeto]) => (
           <section key={projeto} aria-label={nomeDaAba(projeto)}>
@@ -271,6 +283,9 @@ export function App({ central }: { central: Central }) {
       )}
       {doDialogo && dialogo?.tipo === 'renomear' && (
         <Renomear {...comum} titulo={`Renomear ${doDialogo.nome}`} atual={doDialogo.nome} aoSalvar={(nome) => central.mudarCard(doDialogo.id, { nome })} />
+      )}
+      {dialogo?.tipo === 'atualizar' && estado?.atualizacao && (
+        <Atualizar {...comum} central={central} versao={estado.atualizacao} trabalhando={cards.filter((card) => card.atividade === 'trabalhando').length} />
       )}
       {doDialogo && dialogo?.tipo === 'apagar' && <Apagar {...comum} card={doDialogo} central={central} />}
       {doDialogo && dialogo?.tipo === 'ligar' && (

@@ -344,3 +344,18 @@ it('a aba mostra que há chat rodando e que há chat terminado', async () => {
   expect((await screen.findByRole('button', { name: 'loja, 1 chat rodando' })).querySelector('.rodando')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'blog, 1 chat terminou' }).querySelector('.terminou')).toBeTruthy()
 })
+
+it('avisa da versão nova e só atualiza depois de confirmar', async () => {
+  const cards = [{ ...card('1', 'api'), atividade: 'trabalhando' as const }]
+  const { central } = centralDeMentira(cards)
+  const atualizar = vi.fn(async () => {})
+  render(<App central={{ ...central, atualizar }} />)
+  await screen.findByRole('button', { name: 'api' })
+  const avisar = (central.aoMudar.mock.calls as unknown as [(e: EstadoDaTela) => void][])[0]![0]
+  act(() => avisar({ cards, atualizacao: '0.3.0', iniciaComWindows: false, minutosParaDormir: 30 }))
+  await clicar('Atualizar para a versão 0.3.0')
+  expect(screen.getByRole('dialog').textContent).toContain('1 chat está trabalhando e será interrompido.')
+  expect(atualizar).not.toHaveBeenCalled()
+  await clicar('Atualizar agora')
+  expect(atualizar).toHaveBeenCalledOnce()
+})

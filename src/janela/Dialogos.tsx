@@ -217,3 +217,24 @@ export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comu
     </Dialogo>
   )
 }
+
+export function Atualizar({ versao, trabalhando, central, aviso, tentar, aoFechar }: Comum & { versao: string; trabalhando: number; central: Central }) {
+  return (
+    <Dialogo titulo={`Atualizar para a versão ${versao}`} aviso={aviso} aoFechar={aoFechar}>
+      <p>O app fecha, instala e abre de novo. Os chats voltam sozinhos, menos os pausados.</p>
+      {trabalhando > 0 && (
+        <p>
+          <strong>{trabalhando === 1 ? '1 chat está trabalhando e será interrompido.' : `${trabalhando} chats estão trabalhando e serão interrompidos.`}</strong>
+        </p>
+      )}
+      <div className="botoes">
+        <button type="button" onClick={aoFechar}>
+          Depois
+        </button>
+        <button type="button" className="principal" onClick={() => tentar(async () => central.atualizar?.())}>
+          Atualizar agora
+        </button>
+      </div>
+    </Dialogo>
+  )
+}

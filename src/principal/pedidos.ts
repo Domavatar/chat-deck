@@ -6,7 +6,7 @@ import type { CentralDeChats } from './central'
 const tamanho = z.number().int().min(1).max(1000)
 
 /** Todo pedido da janela passa por aqui: nome conhecido, dados no formato, erro sem detalhe interno. */
-export function criarPedidos(central: CentralDeChats, escolherPasta: () => Promise<string | null>, aoConfigurar: () => void) {
+export function criarPedidos(central: CentralDeChats, escolherPasta: () => Promise<string | null>, aoConfigurar: () => void, atualizar: () => Promise<void>) {
   const um = <E extends z.ZodType>(esquema: E, faz: (dados: z.output<E>) => unknown) => ({ esquema, faz: faz as (dados: unknown) => unknown })
   const pedidos = {
     estado: um(z.tuple([]), () => central.estado()),
@@ -27,6 +27,7 @@ export function criarPedidos(central: CentralDeChats, escolherPasta: () => Promi
       aoConfigurar()
     }),
     importarDoNodeterm: um(z.tuple([]), () => central.importarDoNodeterm()),
+    atualizar: um(z.tuple([]), atualizar),
   }
 
   return async (nome: unknown, dados: unknown): Promise<unknown> => {

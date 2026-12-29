@@ -27,6 +27,7 @@ const central: Central = {
   escolherPasta: () => pedir('escolherPasta'),
   configurar: (config) => pedir('configurar', config),
   importarDoNodeterm: () => pedir('importarDoNodeterm'),
+  atualizar: () => pedir('atualizar'),
 }
 
 contextBridge.exposeInMainWorld('central', central)

@@ -2,6 +2,7 @@
 // Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "chama <ferramenta> <json>" usa qualquer uma; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
 // Com "-p", responde o uso do plano e sai.
 // "pergunta N" pede permissão e, depois de um "s", roda uma ferramenta por N ms.
+// "link <endereço>" escreve um link com o texto "abre-aqui".
 // "tamanho" responde as colunas e linhas do terminal.
 // Com o arquivo "inicio-lento" na pasta de teste, o SessionStart demora.
 import { spawnSync } from 'node:child_process'
@@ -84,6 +85,7 @@ async function responde(texto) {
   }
   const usa = /^usa enviar (\S+) (.+)$/.exec(texto)
   let resposta = `ouvi: ${texto.trim().split(/[\r\n]/).at(-1)}`
+  if (texto.startsWith('link ')) resposta = `\x1b]8;;${texto.slice(5)}\x1b\\abre-aqui\x1b]8;;\x1b\\`
   if (texto === 'tamanho') resposta = `${process.stdout.columns}x${process.stdout.rows}`
   if (usa) resposta = JSON.stringify((await chama('tools/call', { name: 'enviar', arguments: { chat: usa[1], texto: usa[2] } })).result)
   const outra = /^chama (\S+) (.+)$/.exec(texto)

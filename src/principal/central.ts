@@ -75,6 +75,7 @@ export class CentralDeChats {
   private relogio: NodeJS.Timeout | null = null
   private vigia: NodeJS.Timeout | null = null
   private uso: Uso | null = null
+  private atualizacao: string | null = null
   private leituraDoUso: AbortController | null = null
   private avisoMarcado = false
   private fechando = false
@@ -154,7 +155,13 @@ export class CentralDeChats {
         terminou: vivo.terminou,
       }
     })
-    return { cards, uso: this.uso, ...this.o.banco.lerConfig() }
+    return { cards, uso: this.uso, atualizacao: this.atualizacao, ...this.o.banco.lerConfig() }
+  }
+
+  haAtualizacao(versao: string | null): void {
+    if (versao === this.atualizacao) return
+    this.atualizacao = versao
+    this.mudou()
   }
 
   async atualizarUso(): Promise<void> {
