@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { CardNaTela } from '../nucleo/contratos'
-import { agrupar, andamento, chamadoDoTopo, nomeDaPasta, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
+import { nomeDaPasta } from '../nucleo/regras'
+import { agrupar, andamento, nomeComAndamento, precisam, quandoRenova, quemAbrir, textoDoErro, textoEsperando } from './textos'
 
 const card = (nome: string, pasta: string, ordem: number, atividade: CardNaTela['atividade'] = 'parado') =>
   ({ nome, pasta, ordem, atividade }) as CardNaTela
@@ -15,9 +16,9 @@ it('agrupa pelo nome da última pasta, na ordem dos cards', () => {
 })
 
 it('conta quem precisa de você e as mensagens esperando', () => {
-  expect(chamadoDoTopo([card('a', 'x', 0)])).toBe('')
-  expect(chamadoDoTopo([card('a', 'x', 0, 'precisa_de_voce'), card('b', 'x', 1, 'precisa_de_voce')])).toBe('2 chats precisam de você')
-  expect(textoEsperando(1)).toBe('1 mensagem esperando')
+  expect(precisam(andamento([card('a', 'x', 0)]).chamam)).toBe('')
+  expect(precisam(andamento([card('a', 'x', 0, 'precisa_de_voce'), card('b', 'x', 1, 'precisa_de_voce')]).chamam)).toBe('2 need you')
+  expect(textoEsperando(1)).toBe('1 message waiting')
 })
 
 it('tira o embrulho do Electron do erro', () => {
@@ -31,14 +32,15 @@ it('a aba abre quem chama, depois quem roda, depois quem dorme, e nunca o pausad
 
 it('diz a hora em que o uso renova, e o dia quando não é hoje', () => {
   const agora = new Date(2026, 11, 29, 10)
-  expect(quandoRenova(new Date(2026, 11, 29, 13, 20).getTime(), agora)).toBe('renova às 13:20')
-  expect(quandoRenova(new Date(2027, 0, 2, 20).getTime(), agora)).toBe('renova sáb às 20:00')
+  expect(quandoRenova(new Date(2026, 11, 29, 13, 20).getTime(), agora)).toBe('resets at 13:20')
+  expect(quandoRenova(new Date(2027, 0, 2, 20).getTime(), agora)).toBe('resets Sat at 20:00')
   expect(quandoRenova(null, agora)).toBe('')
 })
 
 it('a aba conta quem roda e quem terminou, e abre primeiro quem terminou', () => {
   const cards = [card('r', 'x', 0, 'trabalhando'), { ...card('t', 'x', 1), terminou: true }, { ...card('u', 'x', 2), terminou: true }]
-  expect(andamento(cards)).toEqual({ rodando: '1 chat rodando', terminou: '2 chats terminaram' })
-  expect(andamento([card('p', 'x', 0)])).toEqual({ rodando: '', terminou: '' })
+  expect(andamento(cards)).toEqual({ chamam: 0, rodando: 1, terminaram: 2 })
+  expect(nomeComAndamento('loja', andamento(cards))).toBe('loja, 1 working, 2 finished')
+  expect(andamento([card('p', 'x', 0)])).toEqual({ chamam: 0, rodando: 0, terminaram: 0 })
   expect(quemAbrir(cards)?.nome).toBe('t')
 })

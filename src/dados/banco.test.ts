@@ -138,7 +138,7 @@ it('quem vem da versão 1 passa a abrir em automático, e só quem estava no pad
   banco.mudarCard(b, { modoPermissao: 'plan' })
   banco.fechar()
   const antigo = new DatabaseSync(join(dir, 'central.db'))
-  antigo.exec('ALTER TABLE cards DROP COLUMN pode_criar_chats; ALTER TABLE cards DROP COLUMN criado_por; PRAGMA user_version = 1')
+  antigo.exec('ALTER TABLE cards DROP COLUMN pode_criar_chats; ALTER TABLE cards DROP COLUMN criado_por; ALTER TABLE cards DROP COLUMN aberto_em; PRAGMA user_version = 1')
   antigo.close()
   banco = abrirBanco(join(dir, 'central.db'))
   expect([a, b].map((id) => banco.obterCard(id)?.modoPermissao)).toEqual(['auto', 'plan'])

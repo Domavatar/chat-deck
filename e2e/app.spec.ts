@@ -138,7 +138,7 @@ test('um início lento avisa a pessoa, e a mensagem entra quando o chat começa'
   await digita(a, 'usa enviar Beta demorou')
   await chega('Beta', 'precisa_de_voce')
   await chega('Beta', 'parado')
-  expect((await card('Beta')).ultimaFrase).not.toContain('espera uma resposta')
+  expect((await card('Beta')).ultimaFrase).not.toContain('waiting for an answer')
   await frase('Beta').toContain('demorou')
 })
 
@@ -205,7 +205,7 @@ test('com a permissão, um chat cria outro que trabalha, e não passa a permiss�
   const a = await cria('Alfa')
   await chega('Alfa', 'parado')
   await digita(a, 'chama criar {"nome":"Cedo"}')
-  await frase('Alfa').toContain('Pode criar, ligar e fechar chats')
+  await frase('Alfa').toContain('Can create, link and close chats')
   await tela.evaluate((id) => window.central.mudarCard(id, { podeCriarChats: true }), a)
   await digita(a, 'chama criar {"nome":"Gama","mensagem":"primeiro-pedido"}')
   await nasce('Gama')
@@ -213,7 +213,7 @@ test('com a permissão, um chat cria outro que trabalha, e não passa a permiss�
   const gama = await card('Gama')
   expect(gama).toMatchObject({ ligadoA: [a], modoPermissao: 'default', podeCriarChats: false, pasta: (await card('Alfa')).pasta })
   await digita(gama.id, 'chama criar {"nome":"Neto"}')
-  await frase('Gama').toContain('Pode criar, ligar e fechar chats')
+  await frase('Gama').toContain('Can create, link and close chats')
   expect((await estado()).cards.map((c) => c.nome)).toEqual(['Alfa', 'Gama'])
 })
 
@@ -272,7 +272,7 @@ test('chat criado continua a conversa salva, uma vez só, até o teto de oito', 
 
 test('a barra lateral mostra o uso do plano', async () => {
   await cria('Alfa')
-  await expect(tela.getByRole('region', { name: 'Uso do Claude' })).toContainText('24%', { timeout: 60_000 })
+  await expect(tela.getByRole('region', { name: 'Claude usage' })).toContainText('24%', { timeout: 60_000 })
 })
 
 test('o chat que termina fora da tela fica marcado até a pessoa abrir', async () => {
@@ -321,12 +321,12 @@ test('a versão nova aparece na tela, e atualizar abre o instalador e fecha o ap
   copyFileSync('C:\\Windows\\System32\\whoami.exe', join(entrega, 'novo.exe'))
   const publica = (sha512: string) => writeFileSync(join(entrega, 'latest.yml'), `version: 99.0.0\npath: novo.exe\nsha512: ${sha512}\n`)
   publica('errado')
-  await tela.getByRole('button', { name: 'Atualizar para a versão 99.0.0' }).click({ timeout: 60_000 })
-  await tela.getByRole('button', { name: 'Atualizar agora' }).click()
-  await expect(tela.getByRole('alert')).toContainText('incompleto')
+  await tela.getByRole('button', { name: 'Update to version 99.0.0' }).click({ timeout: 60_000 })
+  await tela.getByRole('button', { name: 'Update now' }).click()
+  await expect(tela.getByRole('alert')).toContainText('incomplete')
   publica(createHash('sha512').update(readFileSync(join(entrega, 'novo.exe'))).digest('base64'))
   const fechou = app.waitForEvent('close')
-  await tela.getByRole('button', { name: 'Atualizar agora' }).click()
+  await tela.getByRole('button', { name: 'Update now' }).click()
   await fechou
 })
 
@@ -393,15 +393,17 @@ test('a aba arrastada muda de lugar, e apagar o projeto em definitivo leva a con
   const [velha, fica] = [await arquivo('Longe'), await arquivo('Alfa')]
   expect([existsSync(velha), existsSync(fica)]).toEqual([true, true])
 
-  const abas = tela.locator('.aba')
+  const abas = tela.locator('.projeto')
   await expect(abas.last()).toContainText('horta')
   await abas.last().dragTo(abas.nth(1))
   await expect(abas.nth(1)).toContainText('horta')
   expect((await estado()).abas?.['horta']?.posicao).toBe(0)
 
-  await tela.getByRole('button', { name: 'Apagar o projeto horta' }).click()
-  await tela.getByLabel('Apagar também a conversa do Claude').check()
-  await tela.getByRole('button', { name: 'Apagar em definitivo' }).click()
+  await abas.nth(1).hover()
+  await tela.getByRole('button', { name: 'More options for horta' }).click()
+  await tela.getByRole('button', { name: 'Delete project' }).click()
+  await tela.getByLabel('Also delete the Claude conversation').check()
+  await tela.getByRole('button', { name: 'Delete permanently' }).click()
   await expect(tela.getByRole('dialog')).toBeHidden({ timeout: 30_000 })
   expect((await estado()).cards.map((c) => c.nome)).toEqual(['Alfa'])
   expect([existsSync(velha), existsSync(fica)]).toEqual([false, true])

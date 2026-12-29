@@ -40,7 +40,7 @@ function criar(...partes: string[]): string {
 it('prefere o claude.exe da pasta da pessoa e depois procura no PATH, sem aceitar .cmd', () => {
   const env = { USERPROFILE: join(raiz, 'pessoa'), PATH: `.;${join(raiz, 'npm')};"${join(raiz, 'bin')}"` }
   criar('npm', 'claude.cmd')
-  expect(() => acharClaude(env)).toThrow('Não encontrei o claude.exe')
+  expect(() => acharClaude(env)).toThrow('Couldn’t find claude.exe')
   const noPath = criar('bin', 'claude.exe')
   expect(acharClaude(env)).toBe(noPath)
   const daPessoa = criar('pessoa', '.local', 'bin', 'claude.exe')

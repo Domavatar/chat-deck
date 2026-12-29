@@ -163,7 +163,7 @@ it('apagar em definitivo leva as conversas do card, também as de antes de um /c
   await central.iniciar()
 
   emOutroPrograma.add(`${SESSAO}4`)
-  await expect(central.apagarCard(primeiro!, true)).rejects.toThrow('aberta em outro programa')
+  await expect(central.apagarCard(primeiro!, true)).rejects.toThrow('is open in another program')
   expect(banco.obterCard(primeiro!)).not.toBeNull()
   expect(existsSync(arquivo(1))).toBe(true)
   emOutroPrograma.clear()
