@@ -1,6 +1,6 @@
 # Plano: desempenho
 
-Escrito em 29/12/2026. Estado: fase 1 (medir e pesquisar) pronta. As fatias 1, 3, 4, 5, 6 (passo A), 7 e 8 estão em
+Escrito em 29/12/2026. Estado: fase 1 (medir e pesquisar) pronta. As fatias 1, 3, 4, 5, 6 (passo A) e 8 estão em
 `feat/desempenho`; as medidas de depois estão em "Depois das mudanças". As linhas citadas são as de antes delas.
 
 ## Em resumo
@@ -116,9 +116,9 @@ Medido em 29/12/2026, com a máquina em uso, sem o app instalado.
 | Saída intensa, janela | 0,07 núcleo | 0,03 | idem |
 | Spinner com `contain: strict` | 34 ms/s | 32 ms/s | média de 4 alternâncias: sem ganho que se distinga do ruído |
 
-- **O ganho do `contain` na fase 1 era ruído.** Aquela era uma amostra só. O tamanho do terminal e o foco ficaram iguais em três tamanhos de janela.
+- **O ganho do `contain` na fase 1 era ruído.** Aquela era uma amostra só. O tamanho do terminal e o foco ficaram iguais em três tamanhos de janela. Por isso a fatia 7 saiu.
 - **Na saída comum, juntar não muda a CPU.** O ganho só aparece com muita saída.
-- **O teste de encerrar caiu uma vez**, com falha de segmentação do Node, em 14 rodadas; não se repetiu. No node-pty 1.1 cada terminal que sai
+- **Risco sem causa provada: o teste de encerrar caiu uma vez**, com falha de segmentação do Node, em 14 rodadas; não se repetiu. No node-pty 1.1 cada terminal que sai
   apaga o próprio registro de uma lista comum, em outra thread e sem trava (`conpty.cc:65-106`). É a causa provável, não provada, e já existia.
   Encerrar todos juntos aproxima as saídas e pode torná-la mais comum. O node-pty 1.2, ainda em pré-lançamento, cita a correção de um
   acesso sem trava a essa lista.
@@ -135,7 +135,7 @@ A ordem é ganho dividido por esforço. Cada fatia é um PR pequeno.
 | 4 | Ler só o fim da conversa: 256 KB, crescendo se não achar | `src/claude/transcricao.ts:33` | medido hoje: 123 a 184 ms por chat acordado; depois, estimado em menos de 20 ms | o mesmo cronômetro, nas 3 maiores conversas |
 | 5 | Usar o caminho gravado no card antes de varrer os projetos | `src/principal/central.ts:351` | medido hoje: 67 a 140 ms por chat acordado; depois, estimado em 1 ms | cronômetro em `acharTranscricao` |
 | 6 | Encerrar mais rápido. Passo A: um `taskkill` só ao fechar o app. Passo B: cada Claude num job object | A: `src/principal/central.ts`, `fecharTudo`. B: `encerrar()` em `src/claude/terminal.ts` | medido: A, 6 árvores de até 8,5 s para até 2,8 s; B, uma árvore de 1,8 s para 0,03 s | do pedido até o último processo da árvore sumir, com a CPU cheia |
-| 7 | `contain: strict` na tela do terminal | `.tela` em `src/janela/estilo.css` | nenhum que se distinga do ruído; a amostra da fase 1 enganou | CPU da janela com um chat trabalhando aberto |
+| 7 | `contain: strict` na tela do terminal | `.tela` em `src/janela/estilo.css` | descartada: nenhum ganho que se distinga do ruído | CPU da janela com um chat trabalhando aberto |
 | 8 | Juntar a saída do terminal por até 16 ms, com o primeiro pedaço na hora | `src/principal/central.ts:380` | estimado; no teste, blocos 4 vezes maiores baixaram 27% | CPU da janela com saída intensa, e o eco de uma tecla |
 | 9 | Pedir ao Claude menos animação (`prefersReducedMotion`) | arquivo gravado em `src/claude/canal.ts:348` | desconhecido | bytes por segundo do terminal e CPU do principal, da janela e do `claude.exe` |
 | 10 | Estado mais barato: ligações numa consulta só, consultas preparadas uma vez, e nada enviado se nada mudou | `src/dados/banco.ts:111,124,183`, `src/principal/central.ts:143,712` | medido hoje: 8 ms no principal e 9 na janela por evento; pouco no total | cronômetro de `estado()` e número de envios por minuto |
@@ -182,7 +182,7 @@ Notas:
 | 5 | `will-change` na bola | `estilo.css:128` | D | a fonte desaconselha usar cedo | F7 | não vale |
 | 6 | Ligar a GPU | `principal/index.ts:15` | M: piora, 0,57 na GPU; memória de 180 para 336 MB | mais memória | própria, plano | não vale |
 | 7 | `content-visibility: auto` nos cards | `.card` em `estilo.css` | M: 0,14 para 0,07 a 5 envios/s | arrastar, foco e altura estimada | própria, F8 | depois |
-| 8 | `contain: strict` na tela do terminal | `.tela` em `estilo.css` | M: nenhum, em 4 alternâncias | conferir tamanho e foco | própria, F10 | fatia 7 |
+| 8 | `contain: strict` na tela do terminal | `.tela` em `estilo.css` | M: nenhum, em 4 alternâncias | conferir tamanho e foco | própria, F10 | descartada |
 | 9 | `contain: content` em cada card | `.card` em `estilo.css` | D | corta o que sai da caixa, como contornos | F10 | depois |
 | 10 | `memo` no `Cartao`, com funções estáveis | `App.tsx:246,390` | M: teto de 5 ms de script por envio | médio; `porId` e as funções mudam sempre | própria, F11 | depois |
 | 11 | React Compiler | `electron.vite.config.ts` | E: parecido com o 10 | dependência nova | F12 | depois |

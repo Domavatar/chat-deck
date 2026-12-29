@@ -535,8 +535,6 @@ main {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  /* O que o terminal redesenha não refaz o resto da janela. */
-  contain: strict;
 }
 
 /* A folga fica aqui: o ajuste de tamanho desconta a do .xterm, e a da caixa em volta cortaria a última linha. */
