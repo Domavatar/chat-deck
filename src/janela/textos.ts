@@ -38,7 +38,7 @@ export function agrupar(cards: CardNaTela[]): [string, CardNaTela[]][] {
 /** O chat que o projeto abre sozinho: quem chama a pessoa, quem terminou sem ela ver, quem já roda e, por fim, um que dorme. O pausado pode estar aberto em outro programa. */
 export function quemAbrir(cards: CardNaTela[]): CardNaTela | undefined {
   const ordem: Atividade[] = ['precisa_de_voce', 'trabalhando', 'interrompido', 'parado', 'iniciando', 'dormindo']
-  const vez = (card: CardNaTela) => (card.terminou ? 0.5 : ordem.indexOf(card.atividade))
+  const vez = (card: CardNaTela) => (estadoDe(card) === 'terminou' ? 0.5 : ordem.indexOf(card.atividade))
   return cards.filter((card) => ordem.includes(card.atividade)).sort((a, b) => vez(a) - vez(b) || a.ordem - b.ordem)[0]
 }
 

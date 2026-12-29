@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { CardNaTela } from '../nucleo/contratos'
-import { andamento, detalheDoAntigo, estadoDe, nomeComAndamento, quandoAbriu, quandoRenova, siglas } from './textos'
+import { andamento, detalheDoAntigo, estadoDe, nomeComAndamento, quandoAbriu, quandoRenova, quemAbrir, siglas } from './textos'
 
 const agora = new Date(2027, 0, 1, 10)
 const em = (...partes: [number, number, number, number?, number?]) => new Date(...partes).getTime()
@@ -37,4 +37,12 @@ it('faz siglas curtas e numera as repetidas', () => {
 it('diz quando o uso renova', () => {
   expect(quandoRenova(em(2027, 0, 1, 17), agora)).toBe('resets at 17:00')
   expect(quandoRenova(em(2027, 0, 7, 9), agora)).toBe('resets Thu at 09:00')
+})
+
+it('o projeto não acorda quem dorme se houver alguém acordado, nem quando o que dorme terminou sem a pessoa ver', () => {
+  const card = (id: string, atividade: string, terminou = false) => ({ id, atividade, terminou, ordem: Number(id) }) as CardNaTela
+  const dorme = card('0', 'dormindo', true)
+  expect(quemAbrir([dorme, card('1', 'parado'), card('2', 'trabalhando')])?.id).toBe('2')
+  expect(quemAbrir([dorme, card('1', 'iniciando')])?.id).toBe('1')
+  expect(quemAbrir([dorme, card('1', 'pausado')])?.id).toBe('0')
 })
