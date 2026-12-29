@@ -877,9 +877,23 @@ main {
   }
 
   .do-projeto,
-  .ligar,
-  .ligados {
+  .ligar {
     display: none;
+  }
+
+  /* Uma linha só, que rola: a altura é do terminal. */
+  .ligados {
+    padding: 3px 8px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+  }
+
+  .ligados ul {
+    flex-wrap: nowrap;
+  }
+
+  .ligados li {
+    white-space: nowrap;
   }
 }
 

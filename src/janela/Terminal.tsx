@@ -112,7 +112,8 @@ export function Terminal({ central, card, projeto, ligados, menu, focado, vez, a
   }, [central, id])
 
   useEffect(() => {
-    if (focado) terminal.current?.focus()
+    // Quem chegou pelo teclado a um botão do cabeçalho fica nele: senão não alcançaria o de desligar.
+    if (focado && !caixa.current!.parentElement!.contains(document.activeElement)) terminal.current?.focus()
   }, [focado, vez])
 
   return (

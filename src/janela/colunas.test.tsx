@@ -5,13 +5,17 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { App } from './App'
 
+const focosNoXterm = vi.fn()
+
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80
     rows = 24
     loadAddon() {}
     open() {}
-    focus() {}
+    focus() {
+      focosNoXterm()
+    }
     dispose() {}
     attachCustomKeyEventHandler() {}
     onResize() {}
@@ -396,4 +400,20 @@ it('Old chats recolhido avisa que há ali um chat que terminou', async () => {
   await act(async () => void fireEvent.click(cabecalho))
   expect(cabecalho.textContent).not.toContain('finished')
   expect((await botao('frete')).textContent).toContain('Finished')
+})
+
+it('pelo teclado dá para desligar num terminal que não está em foco: ele não toma o foco do botão', async () => {
+  const cards = [card('1', 'api', 'loja', { ligadoA: ['2'] }), card('2', 'tela', 'loja', { ligadoA: ['1'] })]
+  render(<App central={centralDeMentira(cards).central} />)
+  await clicar('api')
+  await clicar('Open tela beside')
+  const primeiro = screen.getByRole('region', { name: 'api terminal' })
+  expect(primeiro.className).not.toContain('focado')
+  focosNoXterm.mockClear()
+  const desligar = await botao('Unlink from tela', primeiro)
+  act(() => desligar.focus())
+  expect(primeiro.className).toContain('focado')
+  expect(focosNoXterm).not.toHaveBeenCalled()
+  await clicar('tela')
+  expect(focosNoXterm).toHaveBeenCalled()
 })
