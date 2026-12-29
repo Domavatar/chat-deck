@@ -127,7 +127,8 @@ button.perigo {
 
 .bola.rodando {
   background: #22a559;
-  animation: piscar 1.2s ease-in-out infinite;
+  /* Sem fim, redesenhava a janela o tempo todo: 0,3 núcleo sem GPU. */
+  animation: piscar 1.2s ease-in-out 3;
 }
 
 .bola.terminou {
