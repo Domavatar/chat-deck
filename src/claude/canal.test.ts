@@ -143,6 +143,12 @@ it('fala o MCP: initialize, notificação, ping, lista e erros', async () => {
   expect(get.status).toBe(405)
 })
 
+it('entrega o guia de uso ao Claude, dentro do limite de 2 KB', async () => {
+  const { instructions } = (await rpc(canal.registrar(A), 'initialize', { protocolVersion: '2025-06-18' })).result
+  for (const ferramenta of ['listar', 'ler', 'enviar']) expect(instructions).toContain(`\`${ferramenta}\``)
+  expect(Buffer.byteLength(instructions)).toBeLessThanOrEqual(2048)
+})
+
 it('Origin ou Host estranho dão 403', async () => {
   const token = canal.registrar(A)
   const status = (headers: Record<string, string>) =>

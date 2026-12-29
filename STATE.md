@@ -1,5 +1,5 @@
 # STATE: central-de-chats
-_Atualizado em: 24/12/2026_
+_Atualizado em: 29/12/2026_
 
 ## Objetivo atual
 App próprio para Windows, com cards de chats ligados entre si, no lugar do nodeterm.
@@ -10,6 +10,7 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Etapa 3: orquestração (`src/principal/`), ponte, bandeja e E2E com um Claude de mentira (`e2e/`).
 - Etapa 4: revisão de segurança (13 achados, todos tratados) e prova com o Claude real: mensagem entre chats, Esc, queda no meio da resposta, `/clear`, dormir e acordar.
 - PR 1 na `main`. Ida e volta com o Claude real depois do merge: com o sonnet, a resposta voltou a quem perguntou 3 de 3 vezes, uma delas após queda.
+- Guia de uso para o Claude: vai no `instructions` do servidor MCP (`GUIA` em `src/claude/canal.ts`), até 2 KB, e vale em qualquer pasta. Provado com o Claude real.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
