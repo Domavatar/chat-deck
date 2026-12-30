@@ -1151,6 +1151,50 @@ dialog .cores label {
   color: var(--sobre-destaque);
 }
 
+.titulo-com-botao {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.titulo-com-botao h3 {
+  flex: 1;
+  margin: 0;
+}
+
+button.pequeno {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.ajudas li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.ajudas .marcar {
+  flex: 1;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+}
+
+.ajudas input {
+  margin-top: 3px;
+}
+
+.ajudas .marcar > span > * {
+  display: block;
+}
+
+.ajudas .marcar span span {
+  color: var(--fraco);
+  font-size: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

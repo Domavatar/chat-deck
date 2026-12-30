@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CORES, type CardNaTela, type Central, type EstadoDaTela } from '../nucleo/contratos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
+import { AJUDAS, todasAsAjudas } from './ajudas'
 import { Icone } from './Icone'
 import { quantosChats, textoImportados } from './textos'
 
@@ -310,6 +311,8 @@ export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum 
 
 export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central }) {
   const [importados, setImportados] = useState('')
+  const ajudas = estado.ajudas ?? todasAsAjudas(false)
+  const algumaLigada = Object.values(ajudas).includes(true)
   return (
     <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
       <label className="marcar">
@@ -345,6 +348,37 @@ export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comu
           ))}
         </div>
       </fieldset>
+      <div className="titulo-com-botao">
+        <h3>Guidance</h3>
+        <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ ajudas: todasAsAjudas(!algumaLigada) }))}>
+          {algumaLigada ? 'Turn all off' : 'Turn all on'}
+        </button>
+      </div>
+      <ul className="ajudas">
+        {AJUDAS.map(({ id, nome, semEla }) => (
+          <li key={id}>
+            <label className="marcar">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={nome}
+                aria-describedby={`ajuda-${id}`}
+                checked={ajudas[id]}
+                onChange={(e) => tentar(() => central.configurar({ ajudas: { ...ajudas, [id]: e.target.checked } }))}
+              />
+              <span>
+                <strong>{nome}</strong>
+                <span id={`ajuda-${id}`}>{semEla}</span>
+              </span>
+            </label>
+            {id === 'dicas' && ajudas.dicas && (
+              <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ dicasVistas: [] }))}>
+                Show tips again
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       <h3>Bring chats from nodeterm</h3>
       <p>The same chat can’t be open in both: close it in nodeterm before using it here.</p>
       <div className="linha">
