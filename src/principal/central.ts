@@ -63,6 +63,8 @@ export interface OpcoesDaCentral {
   /** Argumentos antes dos do Claude; só o E2E usa, para rodar um Claude de mentira. */
   prefixo?: string[]
   ambiente: NodeJS.ProcessEnv
+  /** O `ambiente` ainda está sendo completado: nenhum Claude abre antes. */
+  ambientePronto?: Promise<void>
   pastaDeArquivos: string
   pastaDoClaude: string
   aoMudar(estado: EstadoDaTela): void
@@ -194,7 +196,7 @@ export class CentralDeChats {
     if (this.fechando || this.leituraDoUso || Date.now() - (this.uso?.lidoEm ?? 0) < USO_VALE_MS) return
     this.leituraDoUso = new AbortController()
     try {
-      this.uso = await lerUso({ ...this.programa(), sinal: this.leituraDoUso.signal })
+      this.uso = await lerUso({ ...(await this.programa()), sinal: this.leituraDoUso.signal })
       this.mudou()
     } catch {
       // Sem rede ou com a máquina cheia, vale a leitura anterior; a tela diz de quando ela é.
@@ -368,7 +370,7 @@ export class CentralDeChats {
   async conferirClaude(): Promise<SituacaoDoClaude> {
     let programa
     try {
-      programa = this.programa()
+      programa = await this.programa()
     } catch {
       return { instalado: false, conectado: null }
     }
@@ -377,14 +379,15 @@ export class CentralDeChats {
 
   /** Pedir de novo recomeça: quem fechou a página do navegador ficaria preso à espera dela. */
   async entrarNaConta(): Promise<void> {
-    const programa = this.programa()
+    const programa = await this.programa()
     this.entrada?.abort()
     const entrada = (this.entrada = new AbortController())
     const entrou = await entrar(programa, entrada.signal)
     if (!entrou && !entrada.signal.aborted) throw new RecusaDoCanal('Sign-in didn’t finish. Try again.')
   }
 
-  private programa() {
+  private async programa() {
+    await this.o.ambientePronto
     const { executavel, prefixo = [], pastaDeArquivos: pasta } = this.o
     return { executavel, prefixo, pasta, ambiente: ambienteDoClaude(this.o.ambiente, '') }
   }
@@ -438,6 +441,7 @@ export class CentralDeChats {
     vivo.iniciadoEm = Date.now()
     this.mudou()
     try {
+      await this.o.ambientePronto
       // Já aqui: o chat que falha ao abrir não está dormindo.
       this.o.banco.marcarDormindo(id, false)
       const card = this.card(id)
