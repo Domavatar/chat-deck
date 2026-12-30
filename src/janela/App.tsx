@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Abas, CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { chamadosPrimeiro, ehAntigo, maisRecente, mesmaPasta, nomeDaPasta, ultimaAbertura } from '../nucleo/regras'
 import { Chats } from './Chats'
 import { Apagar, Atualizar, Configuracoes, Ligar, Limpar, NovoChat, NovoProjeto, Renomear, type Tentar } from './Dialogos'
+import { PEDIDO_DE_PREPARO, PREPARO } from './ajudas'
+import { Faixa, useDica } from './Faixa'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
 import { Projetos, TODOS, type Projeto } from './Projetos'
 import { Terminal } from './Terminal'
@@ -85,6 +87,24 @@ export function App({ central }: { central: Central }) {
   const abertos = terminais.abertos.filter((id) => porId.has(id) && !projetoDe(porId.get(id)!).fechado)
   const focado = terminais.focado && abertos.includes(terminais.focado) ? terminais.focado : null
   const destaque = porId.get(chatEmFoco ?? focado ?? '')
+
+  const { dica, fecharDica } = useDica(estado?.cards, naLista, focado, estado?.ajudas?.dicas ? (estado.dicasVistas ?? []) : null)
+
+  const preparador = atual?.cards.find(({ nome }) => nome === PREPARO)
+  const preparando = preparador !== undefined && ['iniciando', 'trabalhando', 'precisa_de_voce'].includes(preparador.atividade)
+  const semPreparo = !estado?.ajudas?.preparar || !atual || estado.abas?.[atual.id]?.semPreparo === true
+  const aConferir = semPreparo ? undefined : atual.id
+  const [preparo, setPreparo] = useState<{ projeto: string; regras: boolean; estado: boolean } | null>(null)
+  const criandoPreparo = useRef(false)
+  useEffect(() => {
+    if (!aConferir || preparando) return
+    let vale = true
+    // Sem resposta não há faixa: é só uma ajuda, e não vale um aviso de erro.
+    central.conferirPreparo(atual!.cards[0]!.id).then((achados) => vale && setPreparo({ projeto: aConferir, ...achados }), () => undefined)
+    return () => {
+      vale = false
+    }
+  }, [central, aConferir, preparando])
 
   function escolher(projeto: string) {
     localStorage.setItem('aba', projeto)
@@ -169,7 +189,84 @@ export function App({ central }: { central: Central }) {
     const projeto = nomeDaPasta(pasta)
     if (estado?.abas?.[projeto]?.fechada) void tentar(() => mudarAba(projeto, { fechada: false }))
     // O chat novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
-    setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
+    setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => a !== id && porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
+  }
+
+  async function preparar(id: string) {
+    const projeto = projetos.find((outro) => outro.id === id)!
+    if (estado?.abas?.[id]?.semPreparo) await mudarAba(id, { semPreparo: false })
+    const existente = projeto.cards.find(({ nome }) => nome === PREPARO)
+    const { pasta } = projeto.cards[0]!
+    if (existente) {
+      criou(existente.id, pasta, id)
+      if (existente.atividade === 'dormindo') await central.acordar(existente.id)
+    } else if (!criandoPreparo.current) {
+      criandoPreparo.current = true
+      try {
+        criou(await central.criarCard({ nome: PREPARO, pasta, modelo: null, modoPermissao: 'default', sessaoId: null, primeiroPedido: PEDIDO_DE_PREPARO }), pasta, id)
+      } finally {
+        criandoPreparo.current = false
+      }
+    }
+  }
+
+  /** A faixa some com o botão que tinha o foco. */
+  async function dispensar(pedido: () => Promise<unknown>) {
+    const alvo = document.getElementById(`abrir-${focado}`) ?? document.getElementById('novo-chat')
+    if (await tentar(pedido)) alvo?.focus()
+  }
+
+  function faixa() {
+    if (dica) {
+      const vista = async () => {
+        fecharDica()
+        await central.configurar({ dicasVistas: [...(estado?.dicasVistas ?? []), dica.dica] })
+      }
+      return (
+        <Faixa icone="dica" titulo="Tip" botoes={<button type="button" onClick={() => dispensar(vista)}>Got it</button>}>
+          {dica.texto}
+        </Faixa>
+      )
+    }
+    if (semPreparo) return null
+    const achados = preparo?.projeto === atual.id ? preparo : null
+    const temOsDois = achados?.regras && achados.estado
+    const semMais = () => dispensar(() => mudarAba(atual.id, { semPreparo: true }))
+    if (preparador && !preparando && temOsDois) {
+      return (
+        <Faixa icone="feito" titulo="Prepared" botoes={<button type="button" onClick={semMais}>Got it</button>}>
+          New chats here follow the rules in CLAUDE.md and the notes in STATE.md.
+        </Faixa>
+      )
+    }
+    const abre = () => tentar(() => preparar(atual.id))
+    if (preparador && !ehAntigo(preparador) && preparador.atividade !== 'falhou') {
+      return (
+        <Faixa icone="relogio" titulo="Preparing..." botoes={<button type="button" onClick={abre}>Open Preparation</button>}>
+          Answer Claude’s questions in the Preparation chat.
+        </Faixa>
+      )
+    }
+    if (!achados || temOsDois) return null
+    const jaTem = achados.regras ? 'CLAUDE.md' : achados.estado ? 'STATE.md' : ''
+    return (
+      <Faixa
+        icone="documento"
+        titulo={jaTem ? `Already has ${jaTem}` : 'Not prepared yet'}
+        botoes={
+          <>
+            <button type="button" className="principal" onClick={abre}>
+              Prepare this project
+            </button>
+            <button type="button" onClick={semMais}>
+              Not now
+            </button>
+          </>
+        }
+      >
+        {jaTem ? 'Claude can suggest additions. Your files only change if you say yes.' : 'Claude works better with written rules. It asks a few questions and writes them down for you.'}
+      </Faixa>
+    )
   }
 
   function fechar(id: string) {
@@ -211,6 +308,7 @@ export function App({ central }: { central: Central }) {
         }}
         aoMover={(levado, lugar) => tentar(() => moverProjeto(levado, lugar))}
         aoCriar={() => tentar(novoProjeto)}
+        aoPreparar={estado?.ajudas?.preparar ? (projeto) => tentar(() => preparar(projeto)) : undefined}
         pedir={(tipo, projeto) => pedir({ tipo, projeto })}
         aoLimpar={() => pedir({ tipo: 'limpar-projetos' })}
         aoConfigurar={() => pedir({ tipo: 'config' })}
@@ -232,6 +330,7 @@ export function App({ central }: { central: Central }) {
           aoAbrir={abrir}
           aoCriar={() => pedir({ tipo: 'novo' })}
           aoLimpar={() => pedir({ tipo: 'limpar-chats' })}
+          faixa={(estado?.ajudas?.preparar || estado?.ajudas?.dicas) && <div aria-live="polite">{faixa()}</div>}
           pedir={(tipo, id) => pedir({ tipo, id })}
         />
       )}

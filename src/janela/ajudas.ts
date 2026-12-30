@@ -1,4 +1,5 @@
-import type { Ajudas } from '../nucleo/contratos'
+import type { Ajudas, CardNaTela, Dica } from '../nucleo/contratos'
+import { ehAntigo, mesmaPasta } from '../nucleo/regras'
 
 export const AJUDAS: { id: keyof Ajudas; nome: string; semEla: string }[] = [
   { id: 'preparar', nome: 'Prepare this project', semEla: 'Off: hides the button and the menu item. Files stay.' },
@@ -66,4 +67,33 @@ export function montarPedido(comeco: Comeco, respostas: string[], podeCriarChats
     return resposta ? [`${inicio}: ${resposta}${/[.!?]$/.test(resposta) ? '' : '.'}`] : []
   })
   return [...linhas, '', comeco === EQUIPE && podeCriarChats ? INSTRUCAO_DA_EQUIPE_QUE_ABRE : comeco.instrucao].join('\n')
+}
+
+/** O chat de preparo de um projeto é o que tem este nome. */
+export const PREPARO = 'Preparation'
+export const PEDIDO_DE_PREPARO =
+  'Prepare this project. Look at the folder first. Then ask me up to 4 short questions, one at a time, in simple words. After that, show me and create two files: CLAUDE.md, with the rules of this project, and STATE.md, with where the work stopped. CLAUDE.md must say to read STATE.md at the start and update it at the end. If a file already exists, never remove or replace what is there: suggest additions and ask me first. Change nothing else.'
+
+export interface DicaNaTela {
+  dica: Dica
+  texto: string
+}
+
+export const DICA_DE_PARAR: DicaNaTela = { dica: 'parar', texto: 'Want Claude to stop? Click the terminal and press Esc. The conversation stays.' }
+
+/** As dicas que cabem no que acabou de mudar. `antes` nulo é a abertura da janela: só conta quem já espera a pessoa. */
+export function dicasDoMomento(antes: Map<string, CardNaTela> | null, cards: CardNaTela[], focado: string | null): DicaNaTela[] {
+  return cards.flatMap((card): DicaNaTela[] => {
+    const era = antes?.get(card.id)
+    if (card.atividade === 'precisa_de_voce' && era?.atividade !== 'precisa_de_voce') return [{ dica: 'precisa', texto: 'When a chat says “Needs you”, click it and answer in the terminal.' }]
+    if (card.terminou && !era?.terminou) return [{ dica: 'terminou', texto: `${card.nome} finished while you were away. Click it to read the reply.` }]
+    if (!antes) return []
+    if (era && !ehAntigo(era) && card.atividade === 'dormindo') return [{ dica: 'dormiu', texto: `${card.nome} is asleep to save memory. Find it in Old chats: it continues where it stopped.` }]
+    if (card.id === focado && card.conversaLonga && card.atividade === 'parado' && (!era?.conversaLonga || era.atividade === 'trabalhando')) {
+      return [{ dica: 'longa', texto: 'This conversation is long. Ask Claude to save a summary, then start a new chat.' }]
+    }
+    const abriu = !ehAntigo(card) && (!era || ehAntigo(era))
+    const par = abriu && cards.find((outro) => outro.id !== card.id && !ehAntigo(outro) && mesmaPasta(outro.pasta, card.pasta) && !card.ligadoA.includes(outro.id) && outro.nome !== PREPARO)
+    return par && card.nome !== PREPARO ? [{ dica: 'ligar', texto: `${par.nome} and ${card.nome} can work together. Click “Link to...” in one of them.` }] : []
+  })
 }

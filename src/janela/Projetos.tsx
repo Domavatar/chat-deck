@@ -29,6 +29,8 @@ interface Props {
   aoFechar: (projeto: string) => void
   aoMover: (levado: string, lugar: string) => void
   aoCriar: () => void
+  /** Sem isto, a ajuda está desligada e o item sai do menu. */
+  aoPreparar?: (projeto: string) => void
   pedir: (tipo: 'renomear-projeto' | 'apagar-projeto', projeto: string) => void
   aoLimpar: () => void
   aoConfigurar: () => void
@@ -36,7 +38,7 @@ interface Props {
 }
 
 export function Projetos(p: Props) {
-  const { abertos, antigos, atual, encolhida, uso, atualizacao, aoEncolher, aoEscolher, aoReabrir, aoFechar, aoMover, aoCriar, pedir, aoLimpar, aoConfigurar, aoAtualizar } = p
+  const { abertos, antigos, atual, encolhida, uso, atualizacao, aoEncolher, aoEscolher, aoReabrir, aoFechar, aoMover, aoCriar, aoPreparar, pedir, aoLimpar, aoConfigurar, aoAtualizar } = p
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const curtos = siglas(abertos.map(({ nome }) => nome))
@@ -94,6 +96,7 @@ export function Projetos(p: Props) {
               <div className="opcoes">
                 <Menu texto="⋯" nome={`More options for ${nome}`}>
                   <Item aoClicar={() => pedir('renomear-projeto', id)}>Rename</Item>
+                  {aoPreparar && <Item aoClicar={() => aoPreparar(id)}>Prepare this project</Item>}
                   <Item aoClicar={() => aoFechar(id)}>Close project</Item>
                   <Item perigo aoClicar={() => pedir('apagar-projeto', id)}>
                     Delete project

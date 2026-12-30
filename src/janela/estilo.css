@@ -750,6 +750,68 @@ button.perigo {
   line-height: inherit;
 }
 
+/* A faixa das ajudas, entre os chats e os antigos */
+
+.faixa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--borda-forte);
+  background: var(--painel);
+}
+
+.faixa h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.faixa .icone {
+  color: var(--destaque);
+}
+
+.faixa.feito .icone {
+  color: var(--ok);
+}
+
+.faixa.dica .icone {
+  color: var(--chamado);
+}
+
+.faixa p {
+  color: var(--fraco);
+}
+
+.faixa > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chats > :has(> .faixa) {
+  flex-shrink: 0;
+}
+
+@media (max-height: 499px) {
+  /* Some da vista, e o leitor de tela continua lendo. */
+  .faixa:not(.dica) p,
+  .faixa.dica h3 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* Dois chats à vista: quem cede é a lista dos antigos. */
+  .chats:has(.faixa) .lista-de-chats {
+    min-height: 136px;
+  }
+
+  .chats:has(.faixa) .antigos {
+    flex-shrink: 1;
+    min-height: 40px;
+  }
+}
+
 /* Menu: o navegador o prende ao botão que o abriu. */
 
 .menu {
