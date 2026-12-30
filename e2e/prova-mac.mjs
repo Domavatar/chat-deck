@@ -24,7 +24,7 @@ exec node "${resolve('e2e/claude-de-mentira.mjs')}" "$@"
 )
 chmodSync(join(local, 'claude'), 0o755)
 
-const vivos = () => execFileSync('/bin/ps', ['-axo', 'command=']).toString().split('\n').filter((linha) => /sleep 9876[56]|claude-de-mentira/.test(linha)).length
+const vivos = () => execFileSync('/bin/ps', ['-axo', 'command=']).toString().split('\n').filter((linha) => /9876[56]|claude-de-mentira/.test(linha)).length
 const ate = async (nome, condicao, prazo = 40_000) => {
   for (const fim = Date.now() + prazo; Date.now() < fim; await espera(250)) {
     if (await condicao()) return console.log(`ok    ${nome}`)
@@ -65,7 +65,7 @@ try {
   kill(app.pid, 'SIGKILL')
   await espera(5000)
   console.log(`info  depois de derrubar o app sobraram ${vivos()} processos`)
-  console.log(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,pgid=,command=']).toString().split('\n').filter((l) => /sleep 9876|claude-de-mentira|detached:true/.test(l)).join('\n'))
+  console.log(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,pgid=,command=']).toString().split('\n').filter((l) => /9876[56]|claude-de-mentira/.test(l)).join('\n'))
 } catch (erro) {
   falhou = true
   console.log(erro.message)

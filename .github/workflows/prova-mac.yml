@@ -35,4 +35,4 @@ jobs:
       - name: Testes que já passam no Mac
         if: always()
         timeout-minutes: 4
-        run: npx vitest run 2>&1 | grep -E "FAIL|Tests |Test Files" | sort -u
+        run: npx vitest run 2>&1 | grep -E "FAIL|Tests |Test Files|Error:" | sort -u
