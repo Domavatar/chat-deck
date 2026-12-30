@@ -1317,6 +1317,17 @@ button.pequeno {
   font-size: 12px;
 }
 
+.habitos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 10px 26px;
+  list-style: disc;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: var(--fundo);
+}
+
 button.sozinho {
   align-self: flex-start;
 }

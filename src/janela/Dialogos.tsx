@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CORES, type CardNaTela, type Central, type EstadoDaTela, type NovoCard } from '../nucleo/contratos'
+import { BONS_HABITOS } from '../nucleo/habitos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
 import { AJUDAS, COMECOS, EQUIPE, montarPedido, todasAsAjudas, type Comeco } from './ajudas'
 import { Icone } from './Icone'
@@ -388,80 +389,110 @@ export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum 
 
 export function Configuracoes({ estado, central, aoImportar, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central; aoImportar: () => void }) {
   const ajudas = estado.ajudas ?? todasAsAjudas(false)
+  const [lendo, setLendo] = useState(false)
   const algumaLigada = Object.values(ajudas).includes(true)
   return (
-    <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
-      <label className="marcar">
-        <input type="checkbox" checked={estado.iniciaComWindows} onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))} />
-        Start with Windows
-      </label>
-      <form
-        onSubmit={(evento) => {
-          evento.preventDefault()
-          const minutosParaDormir = Number(new FormData(evento.currentTarget).get('minutos'))
-          void tentar(() => central.configurar({ minutosParaDormir }))
-        }}
-      >
-        <label>
-          Idle minutes before sleep
-          <span className="linha">
-            <input name="minutos" type="number" min={5} max={1440} required defaultValue={estado.minutosParaDormir} />
-            <button>Save</button>
-          </span>
+    <>
+      <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
+        <label className="marcar">
+          <input type="checkbox" checked={estado.iniciaComWindows} onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))} />
+          Start with Windows
         </label>
-      </form>
-      <fieldset>
-        <legend>Appearance</legend>
-        <div className="cores">
-          {CORES.map((cor) => (
-            <label key={cor}>
-              <input type="radio" name="cor" checked={cor === (estado.cor ?? 'blue')} onChange={() => tentar(() => central.configurar({ cor }))} />
-              <span className="amostra" data-cor={cor}>
-                <span>{cor === (estado.cor ?? 'blue') && <Icone desenho="feito" />}</span>
-              </span>
-              {cor[0]!.toUpperCase() + cor.slice(1)}
-            </label>
-          ))}
+        <form
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            const minutosParaDormir = Number(new FormData(evento.currentTarget).get('minutos'))
+            void tentar(() => central.configurar({ minutosParaDormir }))
+          }}
+        >
+          <label>
+            Idle minutes before sleep
+            <span className="linha">
+              <input name="minutos" type="number" min={5} max={1440} required defaultValue={estado.minutosParaDormir} />
+              <button>Save</button>
+            </span>
+          </label>
+        </form>
+        <fieldset>
+          <legend>Appearance</legend>
+          <div className="cores">
+            {CORES.map((cor) => (
+              <label key={cor}>
+                <input type="radio" name="cor" checked={cor === (estado.cor ?? 'blue')} onChange={() => tentar(() => central.configurar({ cor }))} />
+                <span className="amostra" data-cor={cor}>
+                  <span>{cor === (estado.cor ?? 'blue') && <Icone desenho="feito" />}</span>
+                </span>
+                {cor[0]!.toUpperCase() + cor.slice(1)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="titulo-com-botao">
+          <h3>Guidance</h3>
+          <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ ajudas: todasAsAjudas(!algumaLigada) }))}>
+            {algumaLigada ? 'Turn all off' : 'Turn all on'}
+          </button>
         </div>
-      </fieldset>
-      <div className="titulo-com-botao">
-        <h3>Guidance</h3>
-        <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ ajudas: todasAsAjudas(!algumaLigada) }))}>
-          {algumaLigada ? 'Turn all off' : 'Turn all on'}
+        <ul className="ajudas">
+          {AJUDAS.map(({ id, nome, semEla }) => (
+            <li key={id}>
+              <label className="marcar">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={nome}
+                  aria-describedby={`ajuda-${id}`}
+                  checked={ajudas[id]}
+                  onChange={(e) => tentar(() => central.configurar({ ajudas: { ...ajudas, [id]: e.target.checked } }))}
+                />
+                <span>
+                  <strong>{nome}</strong>
+                  <span id={`ajuda-${id}`}>{semEla}</span>
+                </span>
+              </label>
+              {id === 'habitos' && (
+                <button type="button" className="pequeno" onClick={() => setLendo(true)}>
+                  See text
+                </button>
+              )}
+              {id === 'dicas' && ajudas.dicas && (
+                <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ dicasVistas: [] }))}>
+                  Show tips again
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <h3>Bring chats you already have</h3>
+        <p>From Claude Code in the terminal, in an editor or in nodeterm.</p>
+        <button type="button" className="sozinho" onClick={aoImportar}>
+          Import chats...
         </button>
-      </div>
-      <ul className="ajudas">
-        {AJUDAS.map(({ id, nome, semEla }) => (
-          <li key={id}>
-            <label className="marcar">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label={nome}
-                aria-describedby={`ajuda-${id}`}
-                checked={ajudas[id]}
-                onChange={(e) => tentar(() => central.configurar({ ajudas: { ...ajudas, [id]: e.target.checked } }))}
-              />
-              <span>
-                <strong>{nome}</strong>
-                <span id={`ajuda-${id}`}>{semEla}</span>
-              </span>
-            </label>
-            {id === 'dicas' && ajudas.dicas && (
-              <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ dicasVistas: [] }))}>
-                Show tips again
-              </button>
-            )}
-          </li>
+        <div className="botoes">
+          <button type="button" onClick={aoFechar}>
+            Close
+          </button>
+        </div>
+      </Dialogo>
+      {/* Ao lado, e não dentro: o React levaria o fechar deste também a Settings. */}
+      {lendo && <Habitos aoFechar={() => setLendo(false)} />}
+    </>
+  )
+}
+
+function Habitos({ aoFechar }: { aoFechar: () => void }) {
+  return (
+    <Dialogo titulo="Good habits" aviso={null} aoFechar={aoFechar}>
+      <p className="fraco">Sent to every chat you open while Good habits is on:</p>
+      <ul className="habitos">
+        {BONS_HABITOS.map((frase) => (
+          <li key={frase}>{frase}</li>
         ))}
       </ul>
-      <h3>Bring chats you already have</h3>
-      <p>From Claude Code in the terminal, in an editor or in nodeterm.</p>
-      <button type="button" className="sozinho" onClick={aoImportar}>
-        Import chats...
-      </button>
+      <p>They guide Claude, but don’t block anything. What Claude can do without asking is set by the permission mode, in the chat’s More menu.</p>
       <div className="botoes">
-        <button type="button" onClick={aoFechar}>
+        {/* Pelo próprio diálogo, que devolve o foco ao botão que o abriu. */}
+        <button type="button" onClick={(e) => e.currentTarget.closest('dialog')!.close()}>
           Close
         </button>
       </div>

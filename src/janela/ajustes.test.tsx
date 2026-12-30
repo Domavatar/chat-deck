@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { CORES } from '../nucleo/contratos'
+import { BONS_HABITOS } from '../nucleo/habitos'
 import { botoes, card, centralDeMentira, clicar, DESLIGADAS, dialogo, LIGADAS, marcar } from './mentira'
 import { App } from './App'
 
@@ -58,4 +59,15 @@ it('Show tips again esquece as dicas vistas', async () => {
   await clicar('Settings')
   await clicar('Show tips again')
   expect(central.configurar).toHaveBeenLastCalledWith({ dicasVistas: [] })
+})
+
+it('See text mostra as frases que o Claude recebe, e fechar volta para Settings', async () => {
+  const { central } = centralDeMentira([card('1', 'api')], { ajudas: LIGADAS })
+  render(<App central={central} />)
+  await clicar('Settings')
+  await clicar('See text')
+  expect([...document.querySelectorAll('.habitos li')].map((li) => li.textContent)).toEqual(BONS_HABITOS)
+  await act(async () => document.querySelector<HTMLButtonElement>('dialog[aria-label="Good habits"] .botoes button')!.click())
+  expect(document.querySelectorAll('dialog')).toHaveLength(1)
+  expect(dialogo()!.getAttribute('aria-label')).toBe('Settings')
 })
