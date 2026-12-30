@@ -1,6 +1,6 @@
 // Faz o papel do claude no E2E: mesmos argumentos, hooks, conversa em JSONL e ferramentas MCP.
 // Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "chama <ferramenta> <json>" usa qualquer uma; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
-// Com "-p", responde o uso do plano e sai.
+// Com "-p", responde o uso do plano e sai. Com "auth status", diz que há conta e sai.
 // "pergunta N" pede permissão e, depois de um "s", roda uma ferramenta por N ms.
 // "link <endereço>" escreve um link com o texto "abre-aqui".
 // "tamanho" responde as colunas e linhas do terminal.
@@ -18,6 +18,10 @@ const valor = (nome) => {
 const tem = (nome) => args.some((a) => a === nome || a.startsWith(`${nome}=`))
 if (tem('-p')) {
   console.log(JSON.stringify({ is_error: false, result: 'Current session: 24% used · resets Dec 29, 1:20pm (X)\nCurrent week (all models): 5% used · resets Jan 2, 2027, 8pm (X)' }))
+  process.exit(0)
+}
+if (args[0] === 'auth' && args[1] === 'status') {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'teste@example.com' }, null, 2))
   process.exit(0)
 }
 const pasta = join(process.env.CENTRAL_TESTE, 'claude', 'projects', 'teste')

@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { contaConectada, entrar, type Programa } from './conta'
 
@@ -20,6 +20,10 @@ it('diz se há conta, também quando o Claude sai com erro por não haver', asyn
     claude(`if (args === 'auth status --json') console.log(JSON.stringify({ loggedIn: ${loggedIn}, email: 'x@example.com' }))\nprocess.exitCode = ${codigo}`)
   expect(await contaConectada(responde(true, 0))).toBe(true)
   expect(await contaConectada(responde(false, 1))).toBe(false)
+}, 30_000)
+
+it('o Claude de mentira do E2E responde como o de verdade', async () => {
+  expect(await contaConectada({ ...claude(''), prefixo: [resolve('e2e/claude-de-mentira.mjs')] })).toBe(true)
 }, 30_000)
 
 it('sem resposta que se entenda, não inventa', async () => {
