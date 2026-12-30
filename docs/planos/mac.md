@@ -1,6 +1,6 @@
 # Plano: 0.8.0, o app no Mac
 
-Escrito em 30/12/2026. Estado: esperando a aprovação da pessoa. A ordem trocou com a do Linux, que fica para a 0.9.
+Escrito em 30/12/2026. Estado: prova aprovada e feita em 30/12/2026; a adaptação espera a pessoa. A ordem trocou com a do Linux, que fica para a 0.9.
 
 ## Limites
 
@@ -17,6 +17,19 @@ Não há Mac aqui. A prova roda num Mac do GitHub Actions e vem antes do resto, 
 2. O app abre, e o aviso `SessionStart` chega pelo `/usr/bin/curl`. O comando usa `--variable` e `--expand-header`, que um curl antigo não tem: isso decide a versão mínima do macOS.
 3. Encerrar um chat leva os processos filhos, e derrubar o app não deixa Claude vivo.
 4. O instalador sai montado, com assinatura ad-hoc.
+
+### Resultado, em 30/12/2026
+
+macOS 15.8 em Apple Silicon, app empacotado e Claude de mentira (`e2e/prova-mac.mjs`, fluxo `prova-mac.yml`, que roda a cada envio para `prova/mac`):
+
+1. Passou. O `spawn-helper` do node-pty vem sem permissão de execução: a montagem precisa do `chmod +x`.
+2. Passou, com o curl 8.7.1 do sistema. A versão mínima do macOS ainda não foi medida.
+3. Dormir encerra a árvore inteira. Derrubar o app à força encerra o Claude, mas sobrou um comando que ele tinha posto em outro grupo de processos. Falta ver se o Claude de verdade, avisado do fim do terminal, encerra os dele.
+4. Passou: DMG de 117 MB, assinatura ad-hoc válida. O Gatekeeper recusa, como esperado.
+
+Testes rápidos: 218 de 224. Os 6 que falham dependem do Windows (`tasklist`, `taskkill`, `cmd.exe`, `conhost`, o nome `claude.exe` e a resposta do ConPTY ao mudar de tamanho).
+O `package-lock.json` gerado pelo npm 11.6 não servia ao npm mais novo: faltavam dois pacotes opcionais. Corrigido com o npm 11.21.
+Gasto: 3 rodadas, cerca de 50 minutos da cota.
 
 ## O que muda
 
@@ -45,7 +58,7 @@ B e C correm juntas depois da A.
 
 ## Testes
 
-- Vários testes usam caminhos `C:\`, `node.exe` e `taskkill`. Os do Windows continuam iguais e são pulados no Mac; os do Mac são novos. Mudar um teste antigo depende da permissão da pessoa.
+- Vários testes usam caminhos `C:\`, `node.exe` e `taskkill`. Na prova, só 6 falharam. Os do Windows continuam iguais e são pulados no Mac; os do Mac são novos. Mudar um teste antigo depende da permissão da pessoa.
 - No Mac do GitHub: `npm run check`, o E2E com o Claude de mentira e o instalador.
 - Só no Mac de uso diário: Claude de verdade, "Sign in", notificações, barra de menus, liberar o app na primeira abertura e um dia de uso.
 
@@ -55,5 +68,5 @@ A documentação do GitHub dá 2.000 minutos por mês a repositório privado no 
 
 ## Falta saber
 
-- Chip e versão do macOS.
+- Versão do macOS.
 - Se o Claude Code já está instalado e com a conta dele.

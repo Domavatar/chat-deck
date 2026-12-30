@@ -46,7 +46,7 @@ Versão 0.7.0 na `main` (PR 13) desde 30/12/2026:
 - Testes: 224 rápidos e 24 completos passando em 30/12/2026. Instalada no mesmo dia: banco íntegro na versão 5, com 33 cards e 18 ligações, e ajudas desligadas.
 - Cinco ajudas para iniciantes com chaves em Settings, "Import chats" lendo `~/.claude/projects` no lugar do nodeterm, e seis paletas de cor. Plano em `docs/planos/ajudas-e-cores.md`. Desligadas para quem já usa.
 - Sem prova: o botão "Sign in" com o Claude real (mexeria na conta em uso) e os bons hábitos num Claude Code antigo, que pode recusar `--system-prompt-snapshot`.
-- Depois: 0.8 no Mac (plano em `docs/planos/mac.md`, esperando aprovação), 0.9 no Linux, 1.0 nos três, um instalador por sistema e atualização pela internet. "iOS" era Mac, confirmado em 30/12/2026.
+- Depois: 0.8 no Mac (plano e resultado da prova em `docs/planos/mac.md`; o app abriu e rodou um chat num Mac do GitHub; a adaptação, em `feat/mac`, espera a pessoa), 0.9 no Linux, 1.0 nos três, um instalador por sistema e atualização pela internet. "iOS" era Mac, confirmado em 30/12/2026.
 
 Medir de novo com 20 ou mais chats abertos e vários trabalhando: o principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
 
