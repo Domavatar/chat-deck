@@ -123,6 +123,69 @@ Medido em 29/12/2026, com a máquina em uso, sem o app instalado.
   Encerrar todos juntos aproxima as saídas e pode torná-la mais comum. O node-pty 1.2, ainda em pré-lançamento, cita a correção de um
   acesso sem trava a essa lista.
 
+## O gasto do processo principal na 0.6.0
+
+Medido em 29/12/2026, com a máquina em uso (12 núcleos; carga entre parênteses). Percentuais de um núcleo; mediana (mínimo a máximo).
+App de teste com o código da `main` (ba85814), 41 cards, 24 terminais com um Claude de mentira. Cada medida tem de 3,5 a 4 s, repetida 3 vezes
+em ordem alternada.
+
+**Causa provada no app de teste: a animação do Claude, em todos os terminais, mesmo fora da tela.** O Claude 2.1.358 real manda 8,7 pedaços por
+segundo enquanto trabalha, quase todos um quadro da animação com cerca de 35 bytes. O custo é por pedaço, e não por byte.
+
+| Situação | 8,7 pedaços/s (hoje) | 1,9 pedaço/s (animação reduzida) |
+| :-- | --: | --: |
+| 8 trabalhando, janela aberta com 1 na tela | 9,3 (9,0 a 9,7) | 2,3 (2,1 a 2,8) |
+| 24 trabalhando, janela aberta com 1 na tela | 23,4 (17,5 a 49,0) | 11,4 (4,9 a 16,0) |
+| 8 trabalhando, na bandeja | 8,5 (7,8 a 9,5) | 2,2 (2,1 a 3,3) |
+| 24 trabalhando, na bandeja | 23,5 (23,1 a 25,5) | 7,8 (6,6 a 7,9) |
+
+Parado, com os 24 abertos: 0,2 a 1,5. Carga da máquina: 5% a 22%.
+
+Por thread, em ciclos, com 24 escrevendo 10 vezes por segundo: 60% nas 24 threads do node-pty, uma por terminal, e 31% na principal. No perfil da
+principal, a maior parte é código nativo; o JavaScript da leitura fica em 0,4 e o histórico não aparece entre as funções que gastam.
+
+| Suspeito | Resultado |
+| :-- | :-- |
+| `confereSessoes`, a cada 2 s | descartado: 24 terminais, 16,1 com e 15,5 sem |
+| `passada`, a cada 5 s | descartado: 16,1 com e 15,8 sem |
+| `estado()` e consultas a cada aviso | gasta 10 com 5 avisos/s e 17 com 21/s (carga 77%), mas o uso real teve média de 0,2/s em 90 min, com picos normais de 0,7/s |
+| Guardar o histórico dos terminais fora da tela | não aparece no perfil; não foi isolado |
+
+No app instalado, só lendo de fora: mediana de 2,1 (1,5 a 3,2) em 50 amostras de 10 s com 15 chats, e média de 2,7 nos 261 minutos de vida. O
+relógio do Windows e a contagem de ciclos concordam (3,7 e 3,5). Os 18 a 55 vistos antes foram momentos de pico, que não peguei: não há prova de
+que a animação explique tudo neles.
+
+### O Claude real em três modos
+
+Haiku, terminal do mesmo tamanho, na tela, mesmos pedidos, ordem alternada; 4 repetições no modo de hoje e 3 nos outros. A coluna "repinta" é a
+tela cheia com `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1`.
+
+| Com uma ferramenta rodando | Hoje | `prefersReducedMotion` | Tela cheia | Repinta |
+| :-- | --: | --: | --: | --: |
+| KB/s | 0,30 (0,29 a 0,30) | 0,12 (0,12 a 0,12) | 0,25 (0,25 a 0,26) | 9,32 (8,80 a 9,39) |
+| Pedaços/s | 8,7 (8,5 a 8,7) | 1,9 (1,8 a 1,9) | 9,1 (9,0 a 9,2) | 7,9 (7,1 a 8,0) |
+| Principal | 2,9 (2,0 a 2,9) | 1,1 (0,9 a 1,4) | 2,4 (1,9 a 2,5) | 2,5 (2,2 a 2,5) |
+| Janela | 11,5 (9,0 a 12,2) | 2,5 (2,4 a 2,7) | 10,2 (9,9 a 10,5) | 13,9 (12,9 a 15,1) |
+| GPU | 4,6 (3,6 a 4,7) | 1,0 (0,7 a 1,1) | 5,2 (4,2 a 5,6) | 7,9 (6,2 a 8,2) |
+| `claude.exe` | 12,5 (9,7 a 16,8) | 5,7 (5,1 a 8,4) | 9,9 (8,6 a 13,2) | 8,5 (8,2 a 10,7) |
+| Memória do `claude.exe`, MB | 215 (214 a 220) | 214 (213 a 219) | 216 (216 a 216) | 216 (214 a 220) |
+| Carga da máquina, % | 48 (30 a 58) | 35 (20 a 76) | 30 (23 a 85) | 30 (23 a 65) |
+
+| Escrevendo 60 linhas | Hoje | `prefersReducedMotion` | Tela cheia | Repinta |
+| :-- | --: | --: | --: | --: |
+| Pedaços/s | 9,8 (8,3 a 9,9) | 1,6 (1,3 a 1,6) | 9,5 (8,2 a 10,0) | 4,8 (4,8 a 5,4) |
+| Principal | 3,6 (2,9 a 3,7) | 1,7 (1,6 a 1,8) | 3,1 (2,5 a 3,1) | 2,4 (2,3 a 2,5) |
+| Janela | 14,8 (11,0 a 15,1) | 5,7 (3,1 a 5,8) | 14,5 (11,3 a 14,6) | 11,3 (10,9 a 12,9) |
+| GPU | 8,0 (6,2 a 8,3) | 4,2 (3,1 a 5,5) | 9,4 (7,8 a 11,3) | 8,7 (8,2 a 10,5) |
+| `claude.exe` | 11,8 (8,4 a 12,4) | 9,1 (7,1 a 12,4) | 11,5 (10,5 a 14,8) | 11,2 (7,9 a 11,5) |
+
+Parado, os três primeiros modos são iguais. A memória foi medida em conversas curtas: não diz nada sobre as longas, que é onde a tela cheia promete ajudar.
+
+- **Animação reduzida:** os contadores de segundos continuam andando, de um em um.
+- **Tela cheia, uma sessão:** sem restos de texto ao redesenhar; funcionaram a rolagem, a busca (Ctrl+O e `/`), o clique em link, a seleção com Shift,
+  reabrir o terminal, a mensagem entre chats e o reconhecimento de pergunta. A cópia ao soltar o mouse não foi testada.
+- **Recomendação:** `prefersReducedMotion` no arquivo que o app já passa em `--settings`. Não adotar a tela cheia por desempenho.
+
 ## As 10 propostas, em ordem
 
 A ordem é ganho dividido por esforço. Cada fatia é um PR pequeno.
