@@ -4,6 +4,7 @@ import { statSync } from 'node:fs'
 import { setTimeout as esperar } from 'node:timers/promises'
 import type { Worker } from 'node:worker_threads'
 import { spawn } from 'node-pty'
+import { arvoreNoMac, NO_MAC } from './sistema'
 
 const TETO_DO_HISTORICO = 512 * 1024
 const ESPERA_DA_COLAGEM = 400
@@ -84,10 +85,23 @@ function matarArvore(pid: number): void {
   paraMatar.push(pid)
   if (paraMatar.length > 1) return
   queueMicrotask(() => {
-    const pids = paraMatar.flatMap((cada) => ['/PID', String(cada)])
+    const raizes = paraMatar
     paraMatar = []
+    if (NO_MAC) {
+      void arvoreNoMac(raizes).catch(() => raizes).then((pids) => pids.forEach(matar))
+      return
+    }
+    const pids = raizes.flatMap((cada) => ['/PID', String(cada)])
     execFile(TASKKILL, [...pids, '/T', '/F'], { windowsHide: true }, () => {})
   })
+}
+
+function matar(pid: number): void {
+  try {
+    process.kill(pid, 'SIGKILL')
+  } catch {
+    // Já saiu.
+  }
 }
 
 const tamanhoValido = (n: number) => Number.isInteger(n) && n > 0 && n <= 32767
@@ -96,8 +110,9 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
   // Conferida antes: se o processo não nasce, o node-pty deixa o ConPTY que já criou.
   if (!statSync(pasta, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`A pasta não existe: ${pasta}`)
 
-  const pty = spawn(executavel, argumentos.map(citar).join(' '), { cwd: pasta, env: ambiente, cols: colunas, rows: linhas })
-  const agente = (pty as unknown as { _agent: AgenteDoPty })._agent
+  const pty = spawn(executavel, NO_MAC ? argumentos : argumentos.map(citar).join(' '), { cwd: pasta, env: ambiente, cols: colunas, rows: linhas })
+  // No Mac não há ConPTY: o node-pty fecha o que abriu.
+  const agente = NO_MAC ? null : (pty as unknown as { _agent: AgenteDoPty })._agent
   const aoReceber = new Set<(dados: string) => void>()
   const aoEncerrar = new Set<(codigo: number) => void>()
   let saida = ''
@@ -109,9 +124,9 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
   let encerrando: Promise<void> | undefined
 
   // Sem ouvinte, escrever em um terminal que acabou de cair derrubaria o app.
-  agente.inSocket.on('error', () => {})
+  agente?.inSocket.on('error', () => {})
   // O mesmo para a thread que lê a saída: ela falha com EPIPE se ainda havia texto na hora de fechar.
-  agente._conoutSocketWorker._worker.on('error', () => {})
+  agente?._conoutSocketWorker._worker.on('error', () => {})
 
   pty.onData((dados) => {
     saida += dados
@@ -125,15 +140,16 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
     }
   })
 
-  pty.onExit(({ exitCode }) => {
+  pty.onExit(({ exitCode, signal }) => {
     encerrado = true
     soltarConPty()
-    for (const ouvinte of aoEncerrar) ouvinte(exitCode)
+    for (const ouvinte of aoEncerrar) ouvinte(exitCode || (signal ? 128 + signal : 0))
   })
 
   function soltarConPty() {
     if (solto) return
     solto = true
+    if (!agente) return
     agente._ptyNative.kill(agente._pty, false)
     agente._conoutSocketWorker.dispose()
     agente.inSocket.destroy()
@@ -161,7 +177,7 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
     if (encerrado) return
     const saiu = new Promise<void>((resolve) => aoEncerrar.add(() => resolve()))
     // Com o código de saída já conhecido, o pid pode ser de outro processo.
-    if (agente.exitCode === undefined) matarArvore(pty.pid)
+    if (agente?.exitCode === undefined) matarArvore(pty.pid)
     await Promise.race([saiu, esperar(LIMITE_PARA_ENCERRAR, undefined, { ref: false })])
     soltarConPty()
   }

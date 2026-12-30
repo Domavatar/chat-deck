@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'node:path'
 import type { Card } from '../nucleo/contratos'
 import { BONS_HABITOS } from '../nucleo/habitos'
 import { RecusaDoCanal } from './canal'
+import { NO_MAC } from './sistema'
 
 const FERRAMENTAS = ['mcp__central__listar', 'mcp__central__ler', 'mcp__central__enviar']
 const FERRAMENTAS_DA_EQUIPE = ['mcp__central__criar', 'mcp__central__ligar', 'mcp__central__fechar']
@@ -23,14 +24,15 @@ const FORA_DO_AMBIENTE = new Set([
 ])
 
 export function acharClaude(env: NodeJS.ProcessEnv = process.env): string {
-  const pastas = (env.PATH ?? env.Path ?? '').split(';').map((pasta) => pasta.replaceAll('"', '').trim())
-  if (env.USERPROFILE) pastas.unshift(join(env.USERPROFILE, '.local', 'bin'))
+  const pastas = (env.PATH ?? env.Path ?? '').split(NO_MAC ? ':' : ';').map((pasta) => pasta.replaceAll('"', '').trim())
+  const casa = NO_MAC ? env.HOME : env.USERPROFILE
+  if (casa) pastas.unshift(join(casa, '.local', 'bin'))
   const achado = pastas
     .filter((pasta) => isAbsolute(pasta))
-    .map((pasta) => join(pasta, 'claude.exe'))
+    .map((pasta) => join(pasta, NO_MAC ? 'claude' : 'claude.exe'))
     .find((caminho) => statSync(caminho, { throwIfNoEntry: false })?.isFile())
   if (!achado) {
-    throw new RecusaDoCanal('Couldn’t find claude.exe. Install Claude Code and try again.')
+    throw new RecusaDoCanal(`Couldn’t find ${NO_MAC ? 'claude' : 'claude.exe'}. Install Claude Code and try again.`)
   }
   return achado
 }

@@ -5,11 +5,12 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { eventoDeHookSchema, idSchema, novoCardSchema, type Atividade, type EventoDeHook } from '../nucleo/contratos'
+import { NO_MAC } from './sistema'
 
 const TETO_DO_MCP = 1024 * 1024
 // O evento de hook traz a entrada inteira da ferramenta, como o conteúdo de um arquivo escrito.
 const TETO_DO_HOOK = 16 * 1024 * 1024
-const CURL = 'C:\\Windows\\System32\\curl.exe'
+const CURL = NO_MAC ? '/usr/bin/curl' : 'C:\\Windows\\System32\\curl.exe'
 const AUTORIZACAO = 'Bearer ${CENTRAL_TOKEN}'
 
 /** Falha de negócio: a mensagem é escrita para o agente e chega a ele como está. */
@@ -338,7 +339,7 @@ export async function abrirCanal(opcoes: OpcoesDoCanal): Promise<Canal> {
       '--expand-header', 'Authorization: Bearer {{CENTRAL_TOKEN}}',
       '--header', 'Content-Type: application/json',
       '--data-binary', '@-',
-      '--output', 'NUL', // a saída de um SessionStart entraria no contexto da conversa
+      '--output', NO_MAC ? '/dev/null' : 'NUL', // a saída de um SessionStart entraria no contexto da conversa
       `${url}/hook`,
     ],
     timeout: 30,

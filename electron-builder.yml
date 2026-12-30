@@ -7,6 +7,8 @@ asarUnpack: ['node_modules/node-pty/**']
 # O node-pty já traz o binário pronto para Windows x64.
 npmRebuild: false
 win: { target: nsis, icon: recursos/icone.png }
+# Sem conta da Apple: assinatura ad-hoc, e a pessoa libera o app na primeira abertura.
+mac: { target: [{ target: dmg, arch: arm64 }], identity: '-', hardenedRuntime: false, category: public.app-category.developer-tools }
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
