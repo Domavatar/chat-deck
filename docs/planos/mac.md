@@ -1,6 +1,6 @@
 # Plano: 0.8.0, o app no Mac
 
-Escrito em 30/12/2026. Estado: prova aprovada e feita em 30/12/2026; a adaptação espera a pessoa. A ordem trocou com a do Linux, que fica para a 0.9.
+Escrito em 30/12/2026. Estado: adaptação aprovada e feita em 30/12/2026; falta o Mac de uso diário. A ordem trocou com a do Linux, que fica para a 0.9.
 
 ## Limites
 
@@ -30,6 +30,21 @@ macOS 15.8 em Apple Silicon, app empacotado e Claude de mentira (`e2e/prova-mac.
 Testes rápidos: 218 de 224. Os 6 que falham dependem do Windows (`tasklist`, `taskkill`, `cmd.exe`, `conhost`, o nome `claude.exe` e a resposta do ConPTY ao mudar de tamanho).
 O `package-lock.json` gerado pelo npm 11.6 não servia ao npm mais novo: faltavam dois pacotes opcionais. Corrigido com o npm 11.21.
 Gasto: 3 rodadas, cerca de 50 minutos da cota.
+
+### Rodada completa, em 30/12/2026
+
+Com a adaptação junta, em `feat/mac`: `npm run check` inteiro, 25 dos 26 casos do E2E (o do instalador do Windows é pulado) e o app empacotado passaram.
+O app abriu com o PATH mínimo do Finder e achou um programa que só o shell de login conhece. Reabrir pelo sistema e sair com Cmd+Q também passaram. Gasto: cerca de 30 minutos da cota.
+
+### Só no Mac de uso diário
+
+- Claude de verdade, "Sign in" e notificações.
+- Liberar o app na primeira abertura.
+- Iniciar com o sistema, e se abre sem janela.
+- Desligar e reiniciar com o app aberto. O E2E só simula o aviso.
+- Cmd+C e Cmd+V no terminal, F6 (muitos teclados pedem Fn), selecionar texto com o mouse capturado, fontes e ícones.
+- Queda do app: se o Claude encerra os comandos que pôs em outro grupo.
+- Acento em comandos do Claude: aberto pelo Finder, o app não tem LANG.
 
 ## O que muda
 

@@ -1,6 +1,6 @@
 {
   "name": "central-de-chats",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Linked Claude Code chats in one window, for Windows and Mac",
