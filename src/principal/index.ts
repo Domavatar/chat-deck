@@ -7,6 +7,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, No
 import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
 import { abrirBanco } from '../dados/banco'
+import type { Cor } from '../nucleo/contratos'
 import { estaInteiro, procurarAtualizacao } from './atualizacao'
 import { CentralDeChats } from './central'
 import { criarPedidos } from './pedidos'
@@ -21,6 +22,8 @@ const ICONE = join(app.getAppPath(), 'recursos/icone.png')
 const NA_BANDEJA = '--bandeja'
 const USO_A_CADA_MS = 5 * 60_000
 const PROCURA_ATUALIZACAO_MS = 30_000
+/** O `--fundo` de cada paleta da janela. */
+const FUNDO: Record<Cor, string> = { blue: '#1b1d22', gray: '#1d1d1d', lime: '#1c1e19', purple: '#1e1c21', orange: '#211c19', pink: '#201b1f' }
 
 // Só fora do app instalado: o E2E usa uma pasta própria e um Claude de mentira.
 const teste = app.isPackaged ? undefined : process.env['CENTRAL_TESTE']
@@ -45,7 +48,7 @@ function mostrar(): void {
     title: 'Chat Deck',
     icon: ICONE,
     // Sem isto a janela abre branca por um instante.
-    backgroundColor: '#1b1d22',
+    backgroundColor: FUNDO[central?.estado().cor ?? 'blue'],
     autoHideMenuBar: true,
     webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
@@ -85,12 +88,14 @@ async function subir(): Promise<void> {
   }
   const nova = new CentralDeChats({
     banco,
-    executavel: mentira ? 'node.exe' : acharClaude(),
+    // Procurado a cada uso: o app abre sem o Claude e o acha assim que a pessoa o instala.
+    get executavel() {
+      return mentira ? 'node.exe' : acharClaude()
+    },
     prefixo: mentira ? [mentira] : [],
     ambiente: process.env,
     pastaDeArquivos: dados,
     pastaDoClaude: teste && mentira ? join(teste, 'claude') : (process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')),
-    pastaAppData: teste ?? app.getPath('appData'),
     aoMudar: (estado) => {
       envia('mudou', estado)
       const precisam = estado.cards.filter((card) => card.atividade === 'precisa_de_voce').length

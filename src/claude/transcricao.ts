@@ -25,6 +25,16 @@ const linhaSchema = z.object({
   }),
 })
 
+const tokens = z.number().nonnegative().default(0)
+const consumoSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('system'), subtype: z.literal('compact_boundary') }),
+  z.object({
+    type: z.literal('assistant'),
+    isSidechain: z.boolean().optional(),
+    message: z.object({ usage: z.object({ input_tokens: tokens, cache_read_input_tokens: tokens, cache_creation_input_tokens: tokens }) }),
+  }),
+])
+
 interface Fala {
   autor: 'user' | 'assistant'
   /** Só o texto, sem o nome das ferramentas. */
@@ -53,7 +63,7 @@ async function lerFim(caminho: string, teto: number): Promise<{ texto: string; t
   }
 }
 
-function interpretar(linha: string): Fala | null {
+export function interpretar(linha: string): Fala | null {
   let bruta: unknown
   try {
     bruta = JSON.parse(linha)
@@ -91,12 +101,38 @@ function interpretarFalas(texto: string): Fala[] {
   return falas
 }
 
-async function lerFalas(caminho: string, basta: (falas: Fala[]) => boolean): Promise<Fala[]> {
+async function lerDoFim<T>(caminho: string, interpreta: (texto: string) => T, basta: (lido: T) => boolean): Promise<T> {
   for (let teto = PRIMEIRA_LEITURA; ; teto *= 4) {
     const { texto, tudo } = await lerFim(caminho, teto)
-    const falas = interpretarFalas(texto)
-    if (tudo || teto >= TETO_DE_LEITURA || basta(falas)) return falas
+    const lido = interpreta(texto)
+    if (tudo || teto >= TETO_DE_LEITURA || basta(lido)) return lido
   }
+}
+
+const lerFalas = (caminho: string, basta: (falas: Fala[]) => boolean) => lerDoFim(caminho, interpretarFalas, basta)
+
+function interpretarConsumo(texto: string): number | null {
+  for (const linha of texto.split('\n').reverse()) {
+    // Uma linha pode ter megabytes: só as que interessam são interpretadas.
+    if (!linha.includes('"usage"') && !linha.includes('"compact_boundary"')) continue
+    try {
+      const lida = consumoSchema.safeParse(JSON.parse(linha)).data
+      if (lida?.type === 'system') return 0
+      if (!lida || lida.isSidechain) continue
+      const { input_tokens, cache_read_input_tokens, cache_creation_input_tokens } = lida.message.usage
+      const total = input_tokens + cache_read_input_tokens + cache_creation_input_tokens
+      // O aviso de erro que o próprio Claude Code escreve vem com tudo zerado.
+      if (total > 0) return total
+    } catch {
+      // Linha cortada por uma queda.
+    }
+  }
+  return null
+}
+
+/** Quantos tokens a conversa ocupava na última resposta; zero logo depois de compactar. */
+export async function consumoDaConversa(caminho: string): Promise<number> {
+  return (await lerDoFim(caminho, interpretarConsumo, (consumo) => consumo !== null)) ?? 0
 }
 
 export async function temConversa(caminho: string): Promise<boolean> {

@@ -3,13 +3,15 @@ import { stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { abrirCanal, RecusaDoCanal, type Canal, type PedidoDeChat } from '../claude/canal'
 import { ambienteDoClaude, argumentosDoClaude } from '../claude/comando'
-import { abertaEmOutroClaude, lerChatsDoNodeterm, sessaoOciosa, statusDaSessao } from '../claude/importacao'
+import { contaConectada, entrar } from '../claude/conta'
+import { acharConversas } from '../claude/conversas'
+import { abertaEmOutroClaude, sessaoOciosa, statusDaSessao } from '../claude/importacao'
 import { abrirTerminal, type Terminal } from '../claude/terminal'
-import { acharTranscricao, apagarConversa, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
+import { acharTranscricao, apagarConversa, consumoDaConversa, fraseDe, lerConversa, pastaDaConversa, temConversa, ultimaFrase } from '../claude/transcricao'
 import { lerUso } from '../claude/uso'
 import type { Banco } from '../dados/banco'
-import type { Atividade, Card, CardNaTela, Config, EstadoDaTela, EventoDeHook, MudancaDeCard, NovoCard, Uso } from '../nucleo/contratos'
-import { atividadeDepoisDe, deveDormir, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, nomeDaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
+import { novoCardSchema, type Atividade, type Card, type CardNaTela, type Config, type ConversasAchadas, type EstadoDaTela, type EventoDeHook, type MudancaDeCard, type NovoCard, type SituacaoDoClaude, type Uso } from '../nucleo/contratos'
+import { atividadeDepoisDe, deveDormir, ehLonga, excedeuLimite, linhaDaMensagem, maisAberto, mesmaPasta, nomeDaPasta, pessoaMexeu, podeEntregar, quemAcordar, textoDaMensagem } from '../nucleo/regras'
 import { juntarSaida, type SaidaJunta } from './saida'
 
 const CONFIRMA_ENTREGA_MS = 20_000
@@ -44,6 +46,7 @@ interface Vivo {
   avisoDoApp: boolean
   /** Terminou uma resposta que a pessoa ainda não viu. */
   terminou: boolean
+  conversaLonga: boolean
   apagando: boolean
   naTela: boolean
   saida: SaidaJunta | null
@@ -62,7 +65,6 @@ export interface OpcoesDaCentral {
   ambiente: NodeJS.ProcessEnv
   pastaDeArquivos: string
   pastaDoClaude: string
-  pastaAppData: string
   aoMudar(estado: EstadoDaTela): void
   aoReceberSaida(cardId: string, dados: string): void
   avisar(card: Card): void
@@ -79,6 +81,7 @@ export class CentralDeChats {
   private uso: Uso | null = null
   private atualizacao: string | null = null
   private leituraDoUso: AbortController | null = null
+  private entrada: AbortController | null = null
   private avisoMarcado = false
   private fechando = false
   private encerramento: Promise<void> | null = null
@@ -153,6 +156,7 @@ export class CentralDeChats {
     if (this.relogio) clearInterval(this.relogio)
     if (this.vigia) clearInterval(this.vigia)
     this.leituraDoUso?.abort()
+    this.entrada?.abort()
     await Promise.all(
       [...this.vivos.values()].map((vivo) => {
         // O banco fecha logo depois: um aviso de saída atrasado não pode mais escrever nele.
@@ -174,6 +178,7 @@ export class CentralDeChats {
         ligadoA: this.o.banco.ligadosDe(card.id),
         mensagensEsperando: esperando.get(card.id) ?? 0,
         terminou: vivo.terminou,
+        conversaLonga: vivo.conversaLonga,
       }
     })
     return { cards, uso: this.uso, atualizacao: this.atualizacao, ...this.o.banco.lerConfig() }
@@ -189,9 +194,7 @@ export class CentralDeChats {
     if (this.fechando || this.leituraDoUso || Date.now() - (this.uso?.lidoEm ?? 0) < USO_VALE_MS) return
     this.leituraDoUso = new AbortController()
     try {
-      const ambiente = ambienteDoClaude(this.o.ambiente, '')
-      const { executavel, prefixo = [], pastaDeArquivos: pasta } = this.o
-      this.uso = await lerUso({ executavel, prefixo, pasta, ambiente, sinal: this.leituraDoUso.signal })
+      this.uso = await lerUso({ ...this.programa(), sinal: this.leituraDoUso.signal })
       this.mudou()
     } catch {
       // Sem rede ou com a máquina cheia, vale a leitura anterior; a tela diz de quando ela é.
@@ -331,20 +334,59 @@ export class CentralDeChats {
     vivo.terminal?.redimensionar(colunas, linhas)
   }
 
-  async importarDoNodeterm(): Promise<number> {
-    const daqui = new Set(this.o.banco.listarCards().map((card) => card.sessaoId))
+  async listarConversas(): Promise<ConversasAchadas> {
+    const { conversas, semPasta } = await acharConversas(this.o.pastaDoClaude, (sessaoId) => !this.o.banco.conversaDeAlgum(sessaoId))
+    return { conversas: conversas.map(({ conversa }) => conversa), semPasta }
+  }
+
+  /** Procura de novo no disco: o que veio da janela só escolhe entre as conversas achadas. */
+  async importarConversas(ids: string[]): Promise<{ vieram: number; ficaram: number }> {
+    const { banco, pastaDoClaude } = this.o
+    const pedidas = new Set(ids)
+    const { conversas } = await acharConversas(pastaDoClaude, (sessaoId) => pedidas.has(sessaoId))
     let vieram = 0
-    for (const novo of await lerChatsDoNodeterm(this.o.pastaAppData)) {
-      if (daqui.has(novo.sessaoId)) continue
-      daqui.add(novo.sessaoId)
-      // Nasce pausado: o mesmo chat ainda pode estar aberto no nodeterm.
-      const card = this.o.banco.criarCard(novo)
-      this.o.banco.mudarCard(card.id, { pausado: true })
-      this.vivo(card.id).atividade = 'pausado'
+    for (const { conversa, caminho } of conversas) {
+      const { sessaoId, titulo, pasta, ultimaAtividade, aberta } = conversa
+      if (aberta || this.fechando || banco.conversaDeAlgum(sessaoId)) continue
+      const { id } = banco.criarCard(novoCardSchema.parse({ nome: titulo, pasta, sessaoId }))
+      banco.mudarCard(id, { pausado: true })
+      banco.registrarSessao(id, sessaoId, caminho)
+      banco.marcarAberto(id, ultimaAtividade)
       vieram++
     }
     this.mudou()
-    return vieram
+    return { vieram, ficaram: pedidas.size - vieram }
+  }
+
+  async conferirPreparo(id: string): Promise<{ regras: boolean; estado: boolean }> {
+    const { pasta } = this.card(id)
+    const existe = async (nome: string) => (await stat(join(pasta, nome)).catch(() => null))?.isFile() ?? false
+    const [regras, estado] = await Promise.all([existe('CLAUDE.md'), existe('STATE.md')])
+    return { regras, estado }
+  }
+
+  async conferirClaude(): Promise<SituacaoDoClaude> {
+    let programa
+    try {
+      programa = this.programa()
+    } catch {
+      return { instalado: false, conectado: null }
+    }
+    return { instalado: true, conectado: await contaConectada(programa) }
+  }
+
+  /** Pedir de novo recomeça: quem fechou a página do navegador ficaria preso à espera dela. */
+  async entrarNaConta(): Promise<void> {
+    const programa = this.programa()
+    this.entrada?.abort()
+    const entrada = (this.entrada = new AbortController())
+    const entrou = await entrar(programa, entrada.signal)
+    if (!entrou && !entrada.signal.aborted) throw new RecusaDoCanal('Sign-in didn’t finish. Try again.')
+  }
+
+  private programa() {
+    const { executavel, prefixo = [], pastaDeArquivos: pasta } = this.o
+    return { executavel, prefixo, pasta, ambiente: ambienteDoClaude(this.o.ambiente, '') }
   }
 
   private card(id: string): Card {
@@ -376,6 +418,7 @@ export class CentralDeChats {
         perguntou: false,
         avisoDoApp: false,
         terminou: false,
+        conversaLonga: false,
         apagando: false,
         naTela: false,
         saida: null,
@@ -415,6 +458,8 @@ export class CentralDeChats {
       }
       if (this.fechando) return
       this.o.banco.registrarSessao(id, sessaoId, transcricao)
+      // Com conversa, o pedido já entrou, mesmo que o aviso dele tenha se perdido.
+      if (transcricao) this.o.banco.esquecerPrimeiroPedido(id)
       const terminal = abrirTerminal({
         executavel: this.o.executavel,
         argumentos: [
@@ -425,6 +470,8 @@ export class CentralDeChats {
             retomar: transcricao !== null,
             arquivoDeConfiguracao: this.canal.arquivoDeConfiguracao,
             arquivoMcp: this.canal.arquivoMcp,
+            habitos: this.o.banco.lerConfig().ajudas.habitos,
+            mensagem: this.o.banco.primeiroPedido(id),
           }),
         ],
         pasta: card.pasta,
@@ -525,6 +572,7 @@ export class CentralDeChats {
     switch (evento.hook_event_name) {
       case 'UserPromptSubmit':
         banco.marcarTurno(id, true)
+        banco.esquecerPrimeiroPedido(id)
         vivo.terminou = false
         banco.tentarFalhasDeNovo(id)
         vivo.mexido = false
@@ -541,6 +589,7 @@ export class CentralDeChats {
         // A frase era o aviso de que o Claude não começava.
         if (antes === 'precisa_de_voce') vivo.frase = ''
         vivo.mexido = false
+        void this.medeConversa(id, vivo)
         break
       case 'Stop':
       case 'StopFailure':
@@ -548,6 +597,7 @@ export class CentralDeChats {
         vivo.emSegundoPlano = evento.background_tasks?.length ?? 0
         vivo.terminou = !vivo.naTela
         banco.marcarTurno(id, false)
+        void this.medeConversa(id, vivo)
         break
       case 'SubagentStart':
         vivo.subagentes++
@@ -567,6 +617,15 @@ export class CentralDeChats {
     }
     this.mudou()
     return contexto.join('\n\n')
+  }
+
+  private async medeConversa(id: string, vivo: Vivo): Promise<void> {
+    const { transcricao } = this.card(id)
+    const longa = transcricao !== null && ehLonga(await consumoDaConversa(transcricao).catch(() => 0))
+    // Um /clear durante a leitura troca a conversa.
+    if (this.fechando || this.o.banco.obterCard(id)?.transcricao !== transcricao || vivo.conversaLonga === longa) return
+    vivo.conversaLonga = longa
+    this.mudou()
   }
 
   private async lerCard(id: string, quantas: number): Promise<string> {

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import type { Card, Config, Ligacao, Mensagem, MudancaDeCard, NovoCard } from '../nucleo/contratos'
+import type { Ajudas, Card, Config, Ligacao, Mensagem, MudancaDeCard, NovoCard } from '../nucleo/contratos'
 
 const TENTATIVAS_MAXIMAS = 5
+const todasAsAjudas = (liga: boolean): Ajudas => ({ preparar: liga, habitos: liga, comecos: liga, abertura: liga, dicas: liga })
 
 // Só acrescente no fim: a posição na lista é o número gravado em user_version.
 const MIGRACOES = [
@@ -53,6 +54,14 @@ const MIGRACOES = [
   `
   ALTER TABLE cards ADD COLUMN aberto_em INTEGER;
   ALTER TABLE cards ADD COLUMN dormindo INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Quem já usa o app não pediu as ajudas: só a instalação nova começa com elas.
+  `
+  INSERT INTO config (chave, valor) SELECT 'ajudas', '${JSON.stringify(todasAsAjudas(false))}' WHERE EXISTS (SELECT 1 FROM cards);
+  CREATE TABLE IF NOT EXISTS primeiros_pedidos (
+    card_id TEXT PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+    texto TEXT NOT NULL
+  );
   `,
 ]
 
@@ -133,14 +142,25 @@ export function abrirBanco(caminho: string) {
       const id = randomUUID()
       emTransacao(() => {
         db.prepare(
-          `INSERT INTO cards (id, nome, pasta, modelo, modo_permissao, sessao_id, criado_por, ordem)
-           VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(ordem) + 1, 0) FROM cards))`,
-        ).run(id, novo.nome, novo.pasta, novo.modelo, novo.modoPermissao, novo.sessaoId, criadoPor)
+          `INSERT INTO cards (id, nome, pasta, modelo, modo_permissao, sessao_id, criado_por, pode_criar_chats, ordem)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(ordem) + 1, 0) FROM cards))`,
+        ).run(id, novo.nome, novo.pasta, novo.modelo, novo.modoPermissao, novo.sessaoId, criadoPor, Number(novo.podeCriarChats ?? false))
         if (novo.sessaoId) registrarNoHistorico(id, novo.sessaoId, null)
+        if (novo.primeiroPedido) db.prepare('INSERT INTO primeiros_pedidos (card_id, texto) VALUES (?, ?)').run(id, novo.primeiroPedido)
       })
       return obterCard(id)!
     },
+    /** Fica guardado até o Claude avisar que o recebeu. */
+    primeiroPedido(cardId: string): string | undefined {
+      return db.prepare('SELECT texto FROM primeiros_pedidos WHERE card_id = ?').get(cardId)?.texto as string | undefined
+    },
+    esquecerPrimeiroPedido(cardId: string) {
+      db.prepare('DELETE FROM primeiros_pedidos WHERE card_id = ?').run(cardId)
+    },
     /** Conta também as conversas de antes de um /clear. */
+    conversaDeAlgum(sessaoId: string): boolean {
+      return db.prepare('SELECT 1 FROM sessoes WHERE sessao_id = ?').get(sessaoId) !== undefined
+    },
     conversaDeOutro(sessaoId: string, id: string): boolean {
       return db.prepare('SELECT 1 FROM sessoes WHERE sessao_id = ? AND card_id <> ?').get(sessaoId, id) !== undefined
     },
@@ -175,8 +195,8 @@ export function abrirBanco(caminho: string) {
     marcarDormindo(cardId: string, dormindo: boolean) {
       db.prepare('UPDATE cards SET dormindo = ? WHERE id = ?').run(Number(dormindo), cardId)
     },
-    marcarAberto(cardId: string) {
-      db.prepare('UPDATE cards SET aberto_em = ? WHERE id = ?').run(Date.now(), cardId)
+    marcarAberto(cardId: string, quando = Date.now()) {
+      db.prepare('UPDATE cards SET aberto_em = ? WHERE id = ?').run(quando, cardId)
     },
 
     ligar(a: string, b: string) {
@@ -257,7 +277,7 @@ export function abrirBanco(caminho: string) {
         .prepare('SELECT chave, valor FROM config')
         .all()
         .map((linha) => [linha.chave as string, JSON.parse(linha.valor as string)])
-      return { iniciaComWindows: true, minutosParaDormir: 30, ...Object.fromEntries(gravada) }
+      return { iniciaComWindows: true, minutosParaDormir: 30, ajudas: todasAsAjudas(true), dicasVistas: [], cor: 'blue', ...Object.fromEntries(gravada) }
     },
     gravarConfig(config: Config) {
       const gravar = db.prepare('INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor')
