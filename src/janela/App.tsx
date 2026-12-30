@@ -268,7 +268,7 @@ export function App({ central }: { central: Central }) {
           </div>
         )}
       </main>
-      {dialogo?.tipo === 'novo' && <NovoChat {...comum} central={central} projetos={ondeCriar} aoCriar={(id, pasta) => criou(id, pasta, atual ? nomeDaPasta(pasta) : TODOS)} />}
+      {dialogo?.tipo === 'novo' && <NovoChat {...comum} central={central} projetos={ondeCriar} comecos={estado?.ajudas?.comecos ?? false} aoCriar={(id, pasta) => criou(id, pasta, atual ? nomeDaPasta(pasta) : TODOS)} />}
       {dialogo?.tipo === 'novo-projeto' && <NovoProjeto {...comum} central={central} pastaInicial={dialogo.pasta} aoCriar={(id, pasta) => criou(id, pasta, nomeDaPasta(pasta))} />}
       {dialogo?.tipo === 'config' && estado && <Configuracoes {...comum} estado={estado} central={central} />}
       {dialogo?.tipo === 'atualizar' && estado?.atualizacao && <Atualizar {...comum} central={central} versao={estado.atualizacao} cards={cards} />}

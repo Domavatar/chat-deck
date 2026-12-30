@@ -129,7 +129,8 @@ small {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   background: var(--painel);
@@ -143,7 +144,7 @@ select {
   padding: 4px 8px;
 }
 
-input[type='checkbox'] {
+input:is([type='checkbox'], [type='radio']) {
   margin: 0;
   accent-color: var(--destaque);
 }
@@ -1014,6 +1015,64 @@ dialog form {
 
 dialog label:not(.marcar) {
   gap: 3px;
+}
+
+dialog textarea {
+  min-height: 190px;
+  padding: 8px;
+  background: var(--fundo);
+  resize: vertical;
+}
+
+.voltar {
+  margin-right: auto;
+}
+
+.comecos legend {
+  padding-bottom: 3px;
+  font-weight: 400;
+}
+
+.comecos > div {
+  overflow: hidden;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+}
+
+.comecos .marcar {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.comecos .marcar + .marcar {
+  border-top: 1px solid var(--borda);
+}
+
+.comecos .marcar:has(:checked) {
+  background: var(--selecao);
+}
+
+.comecos .marcar > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comecos .marcar > :not(.fraco) {
+  flex-shrink: 0;
+}
+
+.permissao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+}
+
+.permissao .marcar {
+  min-height: 22px;
 }
 
 dialog::backdrop {
