@@ -17,7 +17,9 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test",
     "e2e": "npm run build && playwright test",
-    "instalador": "npm run build && electron-builder --win --x64 --publish never && node recursos/publicar.mjs"
+    "instalador": "npm run build && electron-builder --win --x64 --publish never && node recursos/publicar.mjs",
+    "prepara:mac": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper",
+    "instalador:mac": "npm run prepara:mac && npm run build && electron-builder --mac --arm64 --publish never"
   },
   "dependencies": {
     "node-pty": "^1.1.0",
