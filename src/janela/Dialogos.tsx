@@ -3,12 +3,12 @@ import { CORES, type CardNaTela, type Central, type EstadoDaTela, type NovoCard 
 import { ehAntigo, maisRecente } from '../nucleo/regras'
 import { AJUDAS, COMECOS, EQUIPE, montarPedido, todasAsAjudas, type Comeco } from './ajudas'
 import { Icone } from './Icone'
-import { quantosChats, textoImportados } from './textos'
+import { quantosChats } from './textos'
 
 /** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
 export type Tentar = (pedido: () => Promise<unknown>) => Promise<boolean>
 
-function Dialogo({ titulo, passo, aviso, aoFechar, children }: { titulo: string; passo?: string; aviso: ReactNode; aoFechar: () => void; children: ReactNode }) {
+export function Dialogo({ titulo, passo, aviso, aoFechar, children }: { titulo: string; passo?: string; aviso: ReactNode; aoFechar: () => void; children: ReactNode }) {
   const dialogo = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     dialogo.current!.showModal()
@@ -24,7 +24,7 @@ function Dialogo({ titulo, passo, aviso, aoFechar, children }: { titulo: string;
   )
 }
 
-interface Comum {
+export interface Comum {
   aviso: ReactNode
   tentar: Tentar
   aoFechar: () => void
@@ -386,8 +386,7 @@ export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum 
   )
 }
 
-export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central }) {
-  const [importados, setImportados] = useState('')
+export function Configuracoes({ estado, central, aoImportar, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central; aoImportar: () => void }) {
   const ajudas = estado.ajudas ?? todasAsAjudas(false)
   const algumaLigada = Object.values(ajudas).includes(true)
   return (
@@ -456,14 +455,11 @@ export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comu
           </li>
         ))}
       </ul>
-      <h3>Bring chats from nodeterm</h3>
-      <p>The same chat can’t be open in both: close it in nodeterm before using it here.</p>
-      <div className="linha">
-        <button type="button" onClick={() => tentar(async () => setImportados(textoImportados(await central.importarDoNodeterm())))}>
-          Import from nodeterm
-        </button>
-        <p role="status">{importados}</p>
-      </div>
+      <h3>Bring chats you already have</h3>
+      <p>From Claude Code in the terminal, in an editor or in nodeterm.</p>
+      <button type="button" className="sozinho" onClick={aoImportar}>
+        Import chats...
+      </button>
       <div className="botoes">
         <button type="button" onClick={aoFechar}>
           Close

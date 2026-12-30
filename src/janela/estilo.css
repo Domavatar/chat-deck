@@ -494,7 +494,7 @@ button.perigo {
   color: var(--fraco);
 }
 
-:is(.uso, dialog) strong {
+:is(.uso, dialog, .abertura) strong {
   font-weight: 600;
 }
 
@@ -1056,6 +1056,7 @@ main {
 
 dialog {
   width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 16px);
   padding: 16px;
   background: var(--painel);
   color: var(--texto);
@@ -1314,6 +1315,185 @@ button.pequeno {
 .ajudas .marcar span span {
   color: var(--fraco);
   font-size: 12px;
+}
+
+button.sozinho {
+  align-self: flex-start;
+}
+
+/* Importar */
+
+.linha .todas {
+  flex: 1;
+  min-height: 22px;
+}
+
+.linha > span.fraco {
+  align-self: center;
+  font-size: 12px;
+}
+
+.conversas {
+  min-height: 96px;
+  max-height: 292px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+}
+
+.conversas li {
+  /* São centenas de linhas: fora da vista, nem o desenho nem a medida são feitos. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 92px;
+}
+
+.conversas li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.projeto-achado {
+  height: 32px;
+  padding: 0 10px;
+  background: var(--fundo);
+}
+
+.projeto-achado > :is(strong, small) {
+  white-space: nowrap;
+}
+
+.projeto-achado > small:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversa {
+  padding: 0 10px 0 30px;
+}
+
+.conversa .nome {
+  flex: 1;
+}
+
+.conversa .nome small {
+  display: block;
+}
+
+.conversa > small {
+  white-space: nowrap;
+}
+
+.conversa:has(:disabled) {
+  align-items: flex-start;
+  padding-block: 6px;
+  color: var(--fraco);
+}
+
+.conversa:has(:disabled) input {
+  margin-top: 3px;
+}
+
+.de-fora {
+  font-size: 12px;
+}
+
+.botoes > strong {
+  flex: 1;
+  align-self: center;
+}
+
+dialog progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--destaque);
+}
+
+p.feito {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+p.feito .icone {
+  color: var(--ok);
+}
+
+/* Primeira abertura */
+
+.abertura {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px;
+}
+
+.abertura > div {
+  width: min(440px, 100%);
+  margin: auto;
+}
+
+.abertura h2 {
+  font-size: 18px;
+}
+
+.abertura h2 + p {
+  margin: 4px 0 12px;
+}
+
+.abertura ol {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--borda);
+}
+
+.abertura li {
+  --cor: var(--fraco);
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.abertura li.feito {
+  --cor: var(--ok);
+}
+
+.abertura li:is(.fazer, .sem-resposta) {
+  --cor: var(--chamado);
+}
+
+.abertura li.conferindo {
+  --cor: var(--trabalhando);
+}
+
+.abertura li > .icone {
+  margin-top: 2px;
+  color: var(--cor);
+}
+
+.abertura li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.abertura li .linha {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.abertura li > span {
+  color: var(--cor);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.abertura > div > .linha {
+  gap: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
