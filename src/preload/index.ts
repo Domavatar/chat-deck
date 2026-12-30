@@ -26,7 +26,11 @@ const central: Central = {
   aoReceberSaida: (ouvinte) => ouvir<[string, string]>('saida', ouvinte),
   escolherPasta: () => pedir('escolherPasta'),
   configurar: (config) => pedir('configurar', config),
-  importarDoNodeterm: () => pedir('importarDoNodeterm'),
+  listarConversas: () => pedir('listarConversas'),
+  importarConversas: (ids) => pedir('importarConversas', ids),
+  conferirPreparo: (id) => pedir('conferirPreparo', id),
+  conferirClaude: () => pedir('conferirClaude'),
+  entrarNaConta: () => pedir('entrarNaConta'),
   atualizar: () => pedir('atualizar'),
 }
 

@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Abas, CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { chamadosPrimeiro, ehAntigo, maisRecente, mesmaPasta, nomeDaPasta, ultimaAbertura } from '../nucleo/regras'
+import { Abertura } from './Abertura'
 import { Chats } from './Chats'
 import { Apagar, Atualizar, Configuracoes, Ligar, Limpar, NovoChat, NovoProjeto, Renomear, type Tentar } from './Dialogos'
+import { PEDIDO_DE_PREPARO, PREPARO } from './ajudas'
+import { Faixa, useDica } from './Faixa'
+import { Importar } from './Importar'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
 import { Projetos, TODOS, type Projeto } from './Projetos'
 import { Terminal } from './Terminal'
-import { agrupar, andamento, MAXIMO_DE_TERMINAIS, precisam, quandoAbriu, quantosChats, quemAbrir, textoDoErro, textoImportados } from './textos'
+import { agrupar, andamento, MAXIMO_DE_TERMINAIS, precisam, quandoAbriu, quantosChats, quemAbrir, textoDoErro } from './textos'
 
-type Aberto = { tipo: 'config' | 'atualizar' | 'novo' | 'limpar-chats' | 'limpar-projetos' } | { tipo: 'novo-projeto'; pasta: string } | { tipo: 'renomear-projeto' | 'apagar-projeto'; projeto: string } | { tipo: PedidoDoChat; id: string }
+type Aberto = { tipo: 'config' | 'atualizar' | 'novo' | 'importar' | 'limpar-chats' | 'limpar-projetos' } | { tipo: 'novo-projeto' | 'primeiro-chat'; pasta: string } | { tipo: 'renomear-projeto' | 'apagar-projeto'; projeto: string } | { tipo: PedidoDoChat; id: string }
 
 interface Terminais {
   abertos: string[]
@@ -49,6 +53,12 @@ export function App({ central }: { central: Central }) {
     return parar
   }, [central, falhar])
 
+  const cor = estado && (estado.cor ?? 'blue')
+  useLayoutEffect(() => {
+    if (!cor) return
+    document.documentElement.dataset.cor = cor
+    localStorage.setItem('cor', cor)
+  }, [cor])
   useEffect(() => localStorage.setItem('encolhida', encolhida ? 'sim' : 'não'), [encolhida])
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
@@ -79,6 +89,24 @@ export function App({ central }: { central: Central }) {
   const abertos = terminais.abertos.filter((id) => porId.has(id) && !projetoDe(porId.get(id)!).fechado)
   const focado = terminais.focado && abertos.includes(terminais.focado) ? terminais.focado : null
   const destaque = porId.get(chatEmFoco ?? focado ?? '')
+
+  const { dica, fecharDica } = useDica(estado?.cards, naLista, focado, estado?.ajudas?.dicas ? (estado.dicasVistas ?? []) : null)
+
+  const preparador = atual?.cards.find(({ nome }) => nome === PREPARO)
+  const preparando = preparador !== undefined && ['iniciando', 'trabalhando', 'precisa_de_voce'].includes(preparador.atividade)
+  const semPreparo = !estado?.ajudas?.preparar || !atual || estado.abas?.[atual.id]?.semPreparo === true
+  const aConferir = semPreparo ? undefined : atual.id
+  const [preparo, setPreparo] = useState<{ projeto: string; regras: boolean; estado: boolean } | null>(null)
+  const criandoPreparo = useRef(false)
+  useEffect(() => {
+    if (!aConferir || preparando) return
+    let vale = true
+    // Sem resposta não há faixa: é só uma ajuda, e não vale um aviso de erro.
+    central.conferirPreparo(atual!.cards[0]!.id).then((achados) => vale && setPreparo({ projeto: aConferir, ...achados }), () => undefined)
+    return () => {
+      vale = false
+    }
+  }, [central, aConferir, preparando])
 
   function escolher(projeto: string) {
     localStorage.setItem('aba', projeto)
@@ -157,13 +185,94 @@ export function App({ central }: { central: Central }) {
     })
   }
 
+  /** Pulada ou terminada, a abertura não volta: quem a quiser liga de novo em Settings. */
+  const encerrarAbertura = () => estado?.ajudas?.abertura && cards.length === 0 && tentar(() => central.configurar({ ajudas: { ...estado.ajudas!, abertura: false } }))
+
   function criou(id: string, pasta: string, destino: string) {
     setDialogo(null)
+    void encerrarAbertura()
     if (destino !== aba) escolher(destino)
     const projeto = nomeDaPasta(pasta)
     if (estado?.abas?.[projeto]?.fechada) void tentar(() => mudarAba(projeto, { fechada: false }))
     // O chat novo pode ainda não ter chegado pelo aoMudar; o terminal aparece quando chegar.
-    setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
+    setTerminais(({ abertos: la, vez }) => ({ abertos: [...la.filter((a) => a !== id && porId.has(a)).slice(0, MAXIMO_DE_TERMINAIS - 1), id], focado: id, vez: vez + 1 }), destino)
+  }
+
+  async function preparar(id: string) {
+    const projeto = projetos.find((outro) => outro.id === id)!
+    if (estado?.abas?.[id]?.semPreparo) await mudarAba(id, { semPreparo: false })
+    const existente = projeto.cards.find(({ nome }) => nome === PREPARO)
+    const { pasta } = projeto.cards[0]!
+    if (existente) {
+      criou(existente.id, pasta, id)
+      if (existente.atividade === 'dormindo') await central.acordar(existente.id)
+    } else if (!criandoPreparo.current) {
+      criandoPreparo.current = true
+      try {
+        criou(await central.criarCard({ nome: PREPARO, pasta, modelo: null, modoPermissao: 'default', sessaoId: null, primeiroPedido: PEDIDO_DE_PREPARO }), pasta, id)
+      } finally {
+        criandoPreparo.current = false
+      }
+    }
+  }
+
+  /** A faixa some com o botão que tinha o foco. */
+  async function dispensar(pedido: () => Promise<unknown>) {
+    const alvo = document.getElementById(`abrir-${focado}`) ?? document.getElementById('novo-chat')
+    if (await tentar(pedido)) alvo?.focus()
+  }
+
+  function faixa() {
+    if (dica) {
+      const vista = async () => {
+        fecharDica()
+        await central.configurar({ dicasVistas: [...(estado?.dicasVistas ?? []), dica.dica] })
+      }
+      return (
+        <Faixa icone="dica" titulo="Tip" botoes={<button type="button" onClick={() => dispensar(vista)}>Got it</button>}>
+          {dica.texto}
+        </Faixa>
+      )
+    }
+    if (semPreparo) return null
+    const achados = preparo?.projeto === atual.id ? preparo : null
+    const temOsDois = achados?.regras && achados.estado
+    const semMais = () => dispensar(() => mudarAba(atual.id, { semPreparo: true }))
+    if (preparador && !preparando && temOsDois) {
+      return (
+        <Faixa icone="feito" titulo="Prepared" botoes={<button type="button" onClick={semMais}>Got it</button>}>
+          New chats here follow the rules in CLAUDE.md and the notes in STATE.md.
+        </Faixa>
+      )
+    }
+    const abre = () => tentar(() => preparar(atual.id))
+    if (preparador && !ehAntigo(preparador) && preparador.atividade !== 'falhou') {
+      return (
+        <Faixa icone="relogio" titulo="Preparing..." botoes={<button type="button" onClick={abre}>Open Preparation</button>}>
+          Answer Claude’s questions in the Preparation chat.
+        </Faixa>
+      )
+    }
+    if (!achados || temOsDois) return null
+    const jaTem = achados.regras ? 'CLAUDE.md' : achados.estado ? 'STATE.md' : ''
+    return (
+      <Faixa
+        icone="documento"
+        titulo={jaTem ? `Already has ${jaTem}` : 'Not prepared yet'}
+        botoes={
+          <>
+            <button type="button" className="principal" onClick={abre}>
+              Prepare this project
+            </button>
+            <button type="button" onClick={semMais}>
+              Not now
+            </button>
+          </>
+        }
+      >
+        {jaTem ? 'Claude can suggest additions. Your files only change if you say yes.' : 'Claude works better with written rules. It asks a few questions and writes them down for you.'}
+      </Faixa>
+    )
   }
 
   function fechar(id: string) {
@@ -205,6 +314,7 @@ export function App({ central }: { central: Central }) {
         }}
         aoMover={(levado, lugar) => tentar(() => moverProjeto(levado, lugar))}
         aoCriar={() => tentar(novoProjeto)}
+        aoPreparar={estado?.ajudas?.preparar ? (projeto) => tentar(() => preparar(projeto)) : undefined}
         pedir={(tipo, projeto) => pedir({ tipo, projeto })}
         aoLimpar={() => pedir({ tipo: 'limpar-projetos' })}
         aoConfigurar={() => pedir({ tipo: 'config' })}
@@ -226,13 +336,17 @@ export function App({ central }: { central: Central }) {
           aoAbrir={abrir}
           aoCriar={() => pedir({ tipo: 'novo' })}
           aoLimpar={() => pedir({ tipo: 'limpar-chats' })}
+          faixa={(estado?.ajudas?.preparar || estado?.ajudas?.dicas) && <div aria-live="polite">{faixa()}</div>}
           pedir={(tipo, id) => pedir({ tipo, id })}
         />
       )}
       <main>
         {!dialogo && aviso}
         {!estado && !erro && <p className="vazio">Loading...</p>}
-        {estado && cards.length === 0 && <PrimeiroUso central={central} tentar={tentar} aoCriar={() => tentar(novoProjeto)} />}
+        {estado && cards.length === 0 && !estado.ajudas?.abertura && <PrimeiroUso aoCriar={() => tentar(novoProjeto)} aoImportar={() => pedir({ tipo: 'importar' })} />}
+        {estado?.ajudas?.abertura && cards.length === 0 && (
+          <Abertura central={central} tentar={tentar} aoImportar={() => pedir({ tipo: 'importar' })} aoCriar={(pasta) => pedir({ tipo: 'primeiro-chat', pasta })} aoPular={encerrarAbertura} />
+        )}
         {cards.length > 0 && abertos.length === 0 && (
           <p className="vazio">Click a chat to open its terminal. Ctrl+click opens it beside, up to {MAXIMO_DE_TERMINAIS}.</p>
         )}
@@ -262,9 +376,19 @@ export function App({ central }: { central: Central }) {
           </div>
         )}
       </main>
-      {dialogo?.tipo === 'novo' && <NovoChat {...comum} central={central} projetos={ondeCriar} aoCriar={(id, pasta) => criou(id, pasta, atual ? nomeDaPasta(pasta) : TODOS)} />}
+      {dialogo?.tipo === 'novo' && <NovoChat {...comum} central={central} projetos={ondeCriar} comecos={estado?.ajudas?.comecos ?? false} aoCriar={(id, pasta) => criou(id, pasta, atual ? nomeDaPasta(pasta) : TODOS)} />}
+      {dialogo?.tipo === 'primeiro-chat' && (
+        <NovoChat
+          {...comum}
+          central={central}
+          projetos={[{ nome: nomeDaPasta(dialogo.pasta), pasta: dialogo.pasta }]}
+          comecos={estado?.ajudas?.comecos ?? false}
+          aoCriar={(id, pasta) => criou(id, pasta, nomeDaPasta(pasta))}
+        />
+      )}
+      {dialogo?.tipo === 'importar' && <Importar {...comum} central={central} aoImportar={encerrarAbertura} />}
       {dialogo?.tipo === 'novo-projeto' && <NovoProjeto {...comum} central={central} pastaInicial={dialogo.pasta} aoCriar={(id, pasta) => criou(id, pasta, nomeDaPasta(pasta))} />}
-      {dialogo?.tipo === 'config' && estado && <Configuracoes {...comum} estado={estado} central={central} />}
+      {dialogo?.tipo === 'config' && estado && <Configuracoes {...comum} estado={estado} central={central} aoImportar={() => pedir({ tipo: 'importar' })} />}
       {dialogo?.tipo === 'atualizar' && estado?.atualizacao && <Atualizar {...comum} central={central} versao={estado.atualizacao} cards={cards} />}
       {projetoDoDialogo && dialogo?.tipo === 'renomear-projeto' && (
         <Renomear {...comum} titulo="Rename project" atual={projetoDoDialogo.nome} aoSalvar={(nome) => mudarAba(projetoDoDialogo.id, { nome })} />
@@ -318,8 +442,7 @@ export function App({ central }: { central: Central }) {
   )
 }
 
-function PrimeiroUso({ central, tentar, aoCriar }: { central: Central; tentar: Tentar; aoCriar: () => void }) {
-  const [importados, setImportados] = useState('')
+function PrimeiroUso({ aoCriar, aoImportar }: { aoCriar: () => void; aoImportar: () => void }) {
   return (
     <div className="vazio">
       <h2>No chats yet</h2>
@@ -328,11 +451,10 @@ function PrimeiroUso({ central, tentar, aoCriar }: { central: Central; tentar: T
         <button type="button" className="principal" onClick={aoCriar}>
           New project
         </button>
-        <button type="button" onClick={() => tentar(async () => setImportados(textoImportados(await central.importarDoNodeterm())))}>
-          Import from nodeterm
+        <button type="button" onClick={aoImportar}>
+          Import chats
         </button>
       </div>
-      <p role="status">{importados}</p>
     </div>
   )
 }

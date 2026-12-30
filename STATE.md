@@ -37,13 +37,20 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 ## Próximo passo exato
 Versão 0.6.0 na `main` (PR 10) e instalada em 29/12/2026. Conferido no app de verdade: banco na versão 4, íntegro, com os mesmos 41 cards e 17 ligações; 24 dos 28 não pausados abriram em 74 s, e os outros 4 têm pasta que não existe mais. Com os chats abrindo, a janela usou 42% de um núcleo; parada, 0,3%.
 
-Olhar com a pessoa: a bandeja, a notificação do Windows e o seletor de pasta na tela nova. Versão 0.6.1 em `feat/desempenho-2`, com PR aberto e instalador entregue ao app em 30/12/2026: animação reduzida e o nome do projeto no topo da lista de chats. Check e E2E passando. Falta a pessoa instalar e fazer o merge; depois, apagar a branch.
+Olhar com a pessoa: a bandeja, a notificação do Windows e o seletor de pasta na tela nova. Versão 0.6.1 na `main` (PR 11) e instalada em 30/12/2026: animação reduzida e o nome do projeto no topo da lista de chats. Banco íntegro, 32 cards e 17 ligações; 9 cards de pastas que não existem mais saíram desde 29/12. Com 14 Claudes e um chat escrevendo, em 40 s: principal 6% de um núcleo (eram 32%, com 25 Claudes), janela 25%, gpu 15%. A comparação não é igual por igual. Os próximos pedidos vão numa branch nova.
 
-A foto do README (`docs/imagens/tela.png`) ainda mostra "4 open chats" no topo da lista; trocar quando a tela mudar de novo.
+README em inglês, com as linguagens e a foto nova da tela, no PR da branch `docs/readme-ingles`.
 
-Depois de instalar: medir o app com vários chats trabalhando. O principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
+Versão 0.7.0, em `feat/chat-deck` (a partir de `docs/readme-ingles`, PR 12):
+- O app passa a se chamar Chat Deck. `appId`, `name` do pacote, pasta dos dados e da instalação seguem com o nome antigo. Provado com dois instaladores falsos: atualiza por cima, sem duplicar registro nem atalhos. O repositório segue `central-de-chats`: renomear depende da pessoa, e o README usa o endereço atual. O atalho fixado na barra de tarefas pode sumir.
+- Testes: 224 rápidos e 24 completos passando em 30/12/2026. Falta a pessoa instalar e juntar o PR.
+- Cinco ajudas para iniciantes com chaves em Settings, "Import chats" lendo `~/.claude/projects` no lugar do nodeterm, e seis paletas de cor. Plano em `docs/planos/ajudas-e-cores.md`. Desligadas para quem já usa.
+- Sem prova: o botão "Sign in" com o Claude real (mexeria na conta em uso) e os bons hábitos num Claude Code antigo, que pode recusar `--system-prompt-snapshot`.
+- Depois: 0.8 no Linux, 0.9 no Mac, 1.0 nos três, um instalador por sistema e atualização pela internet. Falta a pessoa confirmar que "iOS" era Mac e se há um Mac para testar.
 
-Abertas com a pessoa: o nome do app (segue "Central de chats") e se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
+Medir de novo com 20 ou mais chats abertos e vários trabalhando: o principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
+
+Aberto com a pessoa: se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
 
 Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 

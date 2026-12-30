@@ -1,6 +1,8 @@
 import { statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import type { Card } from '../nucleo/contratos'
+import { BONS_HABITOS } from '../nucleo/habitos'
+import { RecusaDoCanal } from './canal'
 
 const FERRAMENTAS = ['mcp__central__listar', 'mcp__central__ler', 'mcp__central__enviar']
 const FERRAMENTAS_DA_EQUIPE = ['mcp__central__criar', 'mcp__central__ligar', 'mcp__central__fechar']
@@ -28,7 +30,7 @@ export function acharClaude(env: NodeJS.ProcessEnv = process.env): string {
     .map((pasta) => join(pasta, 'claude.exe'))
     .find((caminho) => statSync(caminho, { throwIfNoEntry: false })?.isFile())
   if (!achado) {
-    throw new Error('Couldn’t find claude.exe. Install Claude Code with the Windows installer and open the app again.')
+    throw new RecusaDoCanal('Couldn’t find claude.exe. Install Claude Code and try again.')
   }
   return achado
 }
@@ -39,11 +41,12 @@ export interface PedidoDeArgumentos {
   retomar: boolean
   arquivoDeConfiguracao: string
   arquivoMcp: string
+  habitos?: boolean
   mensagem?: string
 }
 
 export function argumentosDoClaude(pedido: PedidoDeArgumentos): string[] {
-  const { card, sessaoId, retomar, arquivoDeConfiguracao, arquivoMcp, mensagem } = pedido
+  const { card, sessaoId, retomar, arquivoDeConfiguracao, arquivoMcp, habitos, mensagem } = pedido
   // Com --opcao=valor, um valor que começa com '-' não vira opção e as opções de vários valores não engolem a mensagem.
   const argumentos = [
     retomar ? '--resume' : '--session-id',
@@ -53,6 +56,8 @@ export function argumentosDoClaude(pedido: PedidoDeArgumentos): string[] {
     `--permission-mode=${card.modoPermissao}`,
     `--settings=${arquivoDeConfiguracao}`,
     `--mcp-config=${arquivoMcp}`,
+    // O Claude grava as instruções na primeira mensagem e as repete ao retomar. Sem gravar, ligar e desligar vale também para conversa antiga.
+    ...(habitos ? [`--append-system-prompt=${BONS_HABITOS.join('\n')}`, '--system-prompt-snapshot=off'] : []),
     // A pessoa já autorizou no card; sem isto o terminal perguntaria de novo a cada uso.
     `--allowedTools=${[...FERRAMENTAS, ...(card.podeCriarChats ? FERRAMENTAS_DA_EQUIPE : [])].join(',')}`,
   ]

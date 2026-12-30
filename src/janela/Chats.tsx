@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react'
+import { useState, type DragEvent, type ReactNode } from 'react'
 import type { CardNaTela, Central } from '../nucleo/contratos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
 import type { Tentar } from './Dialogos'
@@ -21,10 +21,12 @@ interface Props {
   aoAbrir: (id: string, aoLado: boolean) => void
   aoCriar: () => void
   aoLimpar: () => void
+  /** Entre os chats e os antigos: o preparo do projeto ou uma dica. */
+  faixa: ReactNode
   pedir: (tipo: PedidoDoChat, id: string) => void
 }
 
-export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, aoLimpar, pedir }: Props) {
+export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, aoLimpar, faixa, pedir }: Props) {
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const daVez = cards.filter((card) => !ehAntigo(card))
@@ -110,6 +112,7 @@ export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central
           )
         })}
       </ul>
+      {faixa}
       {antigos.length > 0 && (
         <section className="antigos" aria-label="Old chats">
           <div className="barra">

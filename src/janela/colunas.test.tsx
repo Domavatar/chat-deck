@@ -89,7 +89,11 @@ function centralDeMentira(cards: CardNaTela[], resto: Partial<EstadoDaTela> = {}
     aoReceberSaida: vi.fn(() => () => {}),
     escolherPasta: vi.fn(async (): Promise<string | null> => null),
     configurar: vi.fn(async (config: Partial<EstadoDaTela>) => muda(config)),
-    importarDoNodeterm: vi.fn(async () => 0),
+    listarConversas: vi.fn(async () => ({ conversas: [], semPasta: 0 })),
+    importarConversas: vi.fn(async () => ({ vieram: 0, ficaram: 0 })),
+    conferirPreparo: vi.fn(async () => ({ regras: false, estado: false })),
+    conferirClaude: vi.fn(async () => ({ instalado: true, conectado: true })),
+    entrarNaConta: vi.fn(async () => {}),
   } satisfies Central
   const muda = (parte: Partial<EstadoDaTela>) => avisar((estado = { ...estado, ...parte }))
   return { central, muda: (parte: Partial<EstadoDaTela>) => act(() => muda(parte)), agora: () => estado }
@@ -254,8 +258,8 @@ it('o primeiro uso oferece criar um projeto ou importar', async () => {
   const { central } = centralDeMentira([])
   render(<App central={central} />)
   await screen.findByText('No chats yet')
-  await clicar('Import from nodeterm')
-  expect(screen.getByText('No new chats to import.')).toBeTruthy()
+  await clicar('Import chats')
+  expect(await screen.findByText('No conversations to import.')).toBeTruthy()
 })
 
 it('nenhuma animação é sem fim, e não há mais modo claro', () => {

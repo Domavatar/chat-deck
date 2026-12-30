@@ -39,7 +39,6 @@ beforeEach(() => {
     ambiente: {},
     pastaDeArquivos: pasta,
     pastaDoClaude: join(pasta, 'claude'),
-    pastaAppData: pasta,
     aoMudar() {},
     aoReceberSaida() {},
     avisar,

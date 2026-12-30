@@ -90,7 +90,11 @@ function centralDeMentira(cards: CardNaTela[]) {
     }),
     escolherPasta: vi.fn(async () => 'C:\\projetos\\loja'),
     configurar: vi.fn(async () => {}),
-    importarDoNodeterm: vi.fn(async () => 0),
+    listarConversas: vi.fn(async () => ({ conversas: [], semPasta: 0 })),
+    importarConversas: vi.fn(async () => ({ vieram: 0, ficaram: 0 })),
+    conferirPreparo: vi.fn(async () => ({ regras: false, estado: false })),
+    conferirClaude: vi.fn(async () => ({ instalado: true, conectado: true })),
+    entrarNaConta: vi.fn(async () => {}),
   } satisfies Central
   return { central, emitir: (id: string, dados: string) => ouvintes.forEach((o) => o(id, dados)) }
 }

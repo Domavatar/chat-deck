@@ -52,7 +52,6 @@ function sobe(caminho: string) {
     ambiente: {},
     pastaDeArquivos: pasta,
     pastaDoClaude: join(pasta, 'claude'),
-    pastaAppData: pasta,
     aoMudar() {},
     aoReceberSaida() {},
     avisar,

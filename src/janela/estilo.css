@@ -1,8 +1,21 @@
 :root {
   color-scheme: dark;
+  /* As cores de estado e o fundo do terminal são iguais em todas as paletas. */
+  --terminal: #14161a;
+  --trabalhando: #7fb0ff;
+  --chamado: #ffcb6b;
+  --chamado-fundo: #46330f;
+  --erro: #ff9b9b;
+  --erro-fundo: #4a1f22;
+  --ok: #79d29c;
+  font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* A mesma marca pinta a janela inteira, na raiz, e cada amostra em Settings. */
+:root,
+[data-cor='blue'] {
   --fundo: #1b1d22;
   --painel: #25282f;
-  --terminal: #14161a;
   --texto: #e6e8ec;
   --fraco: #a9b0bc;
   --borda: #3b404a;
@@ -10,12 +23,72 @@
   --destaque: #7fb0ff;
   --sobre-destaque: #0d1626;
   --selecao: #26354f;
-  --chamado: #ffcb6b;
-  --chamado-fundo: #46330f;
-  --erro: #ff9b9b;
-  --erro-fundo: #4a1f22;
-  --ok: #79d29c;
-  font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --nota: #7fb0ff;
+}
+
+[data-cor='gray'] {
+  --fundo: #1d1d1d;
+  --painel: #282828;
+  --texto: #e8e8e8;
+  --fraco: #afafaf;
+  --borda: #404040;
+  --borda-forte: #808080;
+  --destaque: #d6d6d6;
+  --sobre-destaque: #161616;
+  --selecao: #353535;
+  --nota: #afafaf;
+}
+
+[data-cor='lime'] {
+  --fundo: #1c1e19;
+  --painel: #272922;
+  --texto: #e7e9e4;
+  --fraco: #aeb2a4;
+  --borda: #3e4137;
+  --borda-forte: #7e8373;
+  --destaque: #bfde3f;
+  --sobre-destaque: #141806;
+  --selecao: #32391a;
+  --nota: #aeb2a4;
+}
+
+[data-cor='purple'] {
+  --fundo: #1e1c21;
+  --painel: #2a262d;
+  --texto: #e9e7eb;
+  --fraco: #b3adb9;
+  --borda: #423d48;
+  --borda-forte: #847d8c;
+  --destaque: #c79af1;
+  --sobre-destaque: #1a1223;
+  --selecao: #3c2e49;
+  --nota: #b3adb9;
+}
+
+[data-cor='orange'] {
+  --fundo: #211c19;
+  --painel: #2e2622;
+  --texto: #ebe7e4;
+  --fraco: #baada5;
+  --borda: #483e37;
+  --borda-forte: #8c7d74;
+  --destaque: #dc8748;
+  --sobre-destaque: #221206;
+  --selecao: #492e1b;
+  --nota: #baada5;
+}
+
+[data-cor='pink'] {
+  --fundo: #201b1f;
+  --painel: #2d262a;
+  --texto: #ebe7e9;
+  --fraco: #b8abb4;
+  --borda: #473c43;
+  --borda-forte: #8b7b85;
+  --destaque: #f286d2;
+  --sobre-destaque: #20101b;
+  --selecao: #462a3e;
+  --nota: #b8abb4;
 }
 
 * {
@@ -56,7 +129,8 @@ small {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   background: var(--painel);
@@ -70,7 +144,7 @@ select {
   padding: 4px 8px;
 }
 
-input[type='checkbox'] {
+input:is([type='checkbox'], [type='radio']) {
   margin: 0;
   accent-color: var(--destaque);
 }
@@ -151,7 +225,7 @@ button.perigo {
 
 [data-estado='iniciando'],
 [data-estado='trabalhando'] {
-  --cor: var(--destaque);
+  --cor: var(--trabalhando);
 }
 
 [data-estado='terminou'] {
@@ -302,7 +376,7 @@ button.perigo {
 }
 
 .bola.rodando {
-  background: var(--destaque);
+  background: var(--trabalhando);
   /* Sem fim, redesenhava a janela o tempo todo: 0,3 núcleo sem GPU. */
   animation: piscar 1.2s ease-in-out 3;
 }
@@ -420,7 +494,7 @@ button.perigo {
   color: var(--fraco);
 }
 
-:is(.uso, dialog) strong {
+:is(.uso, dialog, .abertura) strong {
   font-weight: 600;
 }
 
@@ -667,13 +741,75 @@ button.perigo {
 
 .nota {
   flex-shrink: 0;
-  color: var(--destaque);
+  color: var(--nota);
   font-size: 11px;
   line-height: 18px;
 }
 
 .pequeno .nota {
   line-height: inherit;
+}
+
+/* A faixa das ajudas, entre os chats e os antigos */
+
+.faixa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--borda-forte);
+  background: var(--painel);
+}
+
+.faixa h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.faixa .icone {
+  color: var(--destaque);
+}
+
+.faixa.feito .icone {
+  color: var(--ok);
+}
+
+.faixa.dica .icone {
+  color: var(--chamado);
+}
+
+.faixa p {
+  color: var(--fraco);
+}
+
+.faixa > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chats > :has(> .faixa) {
+  flex-shrink: 0;
+}
+
+@media (max-height: 499px) {
+  /* Some da vista, e o leitor de tela continua lendo. */
+  .faixa:not(.dica) p,
+  .faixa.dica h3 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* Dois chats à vista: quem cede é a lista dos antigos. */
+  .chats:has(.faixa) .lista-de-chats {
+    min-height: 146px;
+  }
+
+  .chats:has(.faixa) .antigos {
+    flex-shrink: 1;
+    min-height: 40px;
+  }
 }
 
 /* Menu: o navegador o prende ao botão que o abriu. */
@@ -920,6 +1056,7 @@ main {
 
 dialog {
   width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 16px);
   padding: 16px;
   background: var(--painel);
   color: var(--texto);
@@ -941,6 +1078,64 @@ dialog form {
 
 dialog label:not(.marcar) {
   gap: 3px;
+}
+
+dialog textarea {
+  min-height: 190px;
+  padding: 8px;
+  background: var(--fundo);
+  resize: vertical;
+}
+
+.voltar {
+  margin-right: auto;
+}
+
+.comecos legend {
+  padding-bottom: 3px;
+  font-weight: 400;
+}
+
+.comecos > div {
+  overflow: hidden;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+}
+
+.comecos .marcar {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.comecos .marcar + .marcar {
+  border-top: 1px solid var(--borda);
+}
+
+.comecos .marcar:has(:checked) {
+  background: var(--selecao);
+}
+
+.comecos .marcar > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comecos .marcar > :not(.fraco) {
+  flex-shrink: 0;
+}
+
+.permissao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+}
+
+.permissao .marcar {
+  min-height: 22px;
 }
 
 dialog::backdrop {
@@ -1011,6 +1206,313 @@ dialog button.perigo {
   width: 100%;
   padding: 6px 10px;
   text-align: left;
+}
+
+/* Settings */
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset:has(.cores) {
+  margin-top: 6px;
+}
+
+legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+
+.cores {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+dialog .cores label {
+  position: relative;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border: 2px solid var(--borda-forte);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.cores label:has(:checked) {
+  border-color: var(--destaque);
+  font-weight: 600;
+}
+
+.cores label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+
+.cores input {
+  position: absolute;
+  opacity: 0;
+}
+
+.amostra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--fundo);
+}
+
+.amostra > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.titulo-com-botao {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.titulo-com-botao h3 {
+  flex: 1;
+  margin: 0;
+}
+
+button.pequeno {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.ajudas li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.ajudas .marcar {
+  flex: 1;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+}
+
+.ajudas input {
+  margin-top: 3px;
+}
+
+.ajudas .marcar > span > * {
+  display: block;
+}
+
+.ajudas .marcar span span {
+  color: var(--fraco);
+  font-size: 12px;
+}
+
+.habitos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 10px 26px;
+  list-style: disc;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: var(--fundo);
+}
+
+button.sozinho {
+  align-self: flex-start;
+}
+
+/* Importar */
+
+.linha .todas {
+  flex: 1;
+  min-height: 22px;
+}
+
+.linha .todas input {
+  flex: none;
+}
+
+.linha > span.fraco {
+  align-self: center;
+  font-size: 12px;
+}
+
+.conversas {
+  min-height: 96px;
+  max-height: 292px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+}
+
+.conversas li {
+  /* São centenas de linhas: fora da vista, nem o desenho nem a medida são feitos. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 92px;
+}
+
+.conversas li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.projeto-achado {
+  height: 32px;
+  padding: 0 10px;
+  background: var(--fundo);
+}
+
+.projeto-achado > :is(strong, small) {
+  white-space: nowrap;
+}
+
+.projeto-achado > small:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversa {
+  padding: 0 10px 0 30px;
+}
+
+.conversa .nome {
+  flex: 1;
+}
+
+.conversa .nome small {
+  display: block;
+}
+
+.conversa > small {
+  white-space: nowrap;
+}
+
+.conversa:has(:disabled) {
+  align-items: flex-start;
+  padding-block: 6px;
+  color: var(--fraco);
+}
+
+.conversa:has(:disabled) input {
+  margin-top: 3px;
+}
+
+.de-fora {
+  font-size: 12px;
+}
+
+.botoes > strong {
+  flex: 1;
+  align-self: center;
+}
+
+dialog progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--destaque);
+}
+
+p.feito {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+p.feito .icone {
+  color: var(--ok);
+}
+
+/* Primeira abertura */
+
+.abertura {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px;
+}
+
+.abertura > div {
+  width: min(440px, 100%);
+  margin: auto;
+}
+
+.abertura h2 {
+  font-size: 18px;
+}
+
+.abertura h2 + p {
+  margin: 4px 0 12px;
+}
+
+.abertura ol {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--borda);
+}
+
+.abertura li {
+  --cor: var(--fraco);
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.abertura li.feito {
+  --cor: var(--ok);
+}
+
+.abertura li:is(.fazer, .sem-resposta) {
+  --cor: var(--chamado);
+}
+
+.abertura li.conferindo {
+  --cor: var(--trabalhando);
+}
+
+.abertura li > .icone {
+  margin-top: 2px;
+  color: var(--cor);
+}
+
+.abertura li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.abertura li .linha {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.abertura li > span {
+  color: var(--cor);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.abertura > div > .linha {
+  gap: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
