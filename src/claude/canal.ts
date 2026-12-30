@@ -97,7 +97,7 @@ const FECHAR = {
 const SEM_PERMISSAO = 'Falta a permissão "Can create, link and close chats", que a pessoa liga no menu More deste card.'
 
 // O Claude Code põe este texto no contexto de todo chat que o app abre e corta o que passar de 2 KB.
-const GUIA = `Este chat é um card do app Central de chats. A pessoa liga os cards entre si para os chats trabalharem juntos, e só ela desliga.
+const GUIA = `Este chat é um card do app Chat Deck. A pessoa liga os cards entre si para os chats trabalharem juntos, e só ela desliga.
 
 Use estas ferramentas quando a pessoa citar outro chat pelo nome, ou quando o que falta está com um chat ligado:
 - \`listar\`: mostra os chats ligados a este e o que cada um está fazendo. Comece por ela se não souber o nome.

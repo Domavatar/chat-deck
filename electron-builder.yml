@@ -1,5 +1,6 @@
+# O appId e o "name" do package.json ficam com o nome antigo: deles saem a pasta dos dados e a da instalação.
 appId: br.domavatar.central-de-chats
-productName: Central de chats
+productName: Chat Deck
 directories: { output: dist }
 files: [out, recursos/icone.png, package.json]
 asarUnpack: ['node_modules/node-pty/**']

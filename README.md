@@ -1,4 +1,4 @@
-# Central de chats
+# Chat Deck
 
 A Windows app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
 
@@ -56,13 +56,13 @@ The interface and this README are in English. The code, its comments and the oth
 There is no published installer to download yet. Build your own:
 
 ```powershell
-git clone https://github.com/Domavatar/central-de-chats.git
-cd central-de-chats
+git clone https://github.com/Domavatar/chat-deck.git
+cd chat-deck
 npm ci
 npm run instalador
 ```
 
-Then run `dist\Central de chats Setup <version>.exe`. The installer is not signed, so Windows may ask you to confirm.
+Then run `dist\Chat Deck Setup <version>.exe`. The installer is not signed, so Windows may ask you to confirm.
 
 ### Updating
 
@@ -144,7 +144,7 @@ The reasons behind each choice are in [`docs/planos/app-de-chats.md`](docs/plano
 
 ## Data and security
 
-- The app's data is stored in `%APPDATA%\central-de-chats`. Conversations stay in Claude Code's own files.
+- The app's data is stored in `%APPDATA%\central-de-chats`, a folder named after the app's former name. Conversations stay in Claude Code's own files.
 - The app has no telemetry and makes no network calls of its own. Claude Code is what reaches the internet.
 - The channel between the chats and the app only listens on `127.0.0.1`, with one token per chat, renewed every time the app opens.
 - The window runs isolated from Node, and every request it makes is validated against a schema.

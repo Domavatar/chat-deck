@@ -8,6 +8,6 @@ const descricao = readFileSync('dist/latest.yml', 'utf8')
 const versao = /^version: (.+)$/m.exec(descricao)[1].trim()
 rmSync(pasta, { recursive: true, force: true })
 mkdirSync(pasta, { recursive: true })
-copyFileSync(`dist/Central de chats Setup ${versao}.exe`, join(pasta, /^path: (.+)$/m.exec(descricao)[1].trim()))
+copyFileSync(`dist/Chat Deck Setup ${versao}.exe`, join(pasta, /^path: (.+)$/m.exec(descricao)[1].trim()))
 // Por último: é este arquivo que faz o app avisar.
 copyFileSync('dist/latest.yml', join(pasta, 'latest.yml'))

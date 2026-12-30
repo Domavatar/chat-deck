@@ -1,6 +1,6 @@
-# central-de-chats
+# Chat Deck
 
-App pessoal, só para Windows, com cards de chats do Claude Code ligados entre si. Plano: `docs/planos/app-de-chats.md`. Estado: `STATE.md`.
+App pessoal, só para Windows (antes "Central de chats"; a pasta dos dados, o `appId` e o `name` do pacote seguem `central-de-chats`), com cards de chats do Claude Code ligados entre si. Plano: `docs/planos/app-de-chats.md`. Estado: `STATE.md`.
 
 ## Comandos
 - `npm run check`: lint, tipos e testes. `npm run e2e`: build e ponta a ponta, na máquina, no fim de cada leva.

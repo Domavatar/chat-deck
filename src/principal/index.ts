@@ -42,7 +42,7 @@ function mostrar(): void {
     height: 800,
     minWidth: 640,
     minHeight: 400,
-    title: 'Central de chats',
+    title: 'Chat Deck',
     icon: ICONE,
     // Sem isto a janela abre branca por um instante.
     backgroundColor: '#1b1d22',
@@ -94,7 +94,7 @@ async function subir(): Promise<void> {
     aoMudar: (estado) => {
       envia('mudou', estado)
       const precisam = estado.cards.filter((card) => card.atividade === 'precisa_de_voce').length
-      bandeja?.setToolTip(precisam ? `Central de chats: ${precisam} need${precisam === 1 ? 's' : ''} you` : 'Central de chats')
+      bandeja?.setToolTip(precisam ? `Chat Deck: ${precisam} need${precisam === 1 ? 's' : ''} you` : 'Chat Deck')
     },
     aoReceberSaida: (id, saida) => envia('saida', id, saida),
     avisar: (card) => {
@@ -146,7 +146,7 @@ async function subir(): Promise<void> {
   configura()
 
   bandeja = new Tray(nativeImage.createFromPath(ICONE))
-  bandeja.setToolTip('Central de chats')
+  bandeja.setToolTip('Chat Deck')
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open', click: mostrar },
@@ -199,7 +199,7 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(subir)
     .catch((erro: unknown) => {
-      dialog.showErrorBox('Central de chats', erro instanceof Error ? erro.message : 'The app couldn’t start.')
+      dialog.showErrorBox('Chat Deck', erro instanceof Error ? erro.message : 'The app couldn’t start.')
       app.exit(1)
     })
 }

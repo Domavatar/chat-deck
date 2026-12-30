@@ -3,7 +3,7 @@
   "version": "0.6.1",
   "private": true,
   "type": "module",
-  "description": "Cards de chats do Claude Code ligados entre si, para Windows",
+  "description": "Linked Claude Code chats in one window, for Windows",
   "author": "Domavatar",
   "main": "out/main/index.js",
   "engines": {
