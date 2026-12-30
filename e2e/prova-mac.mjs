@@ -1,9 +1,9 @@
 // Prova da 0.8: o app empacotado, num Mac descartável, com o Claude de mentira no lugar do de verdade.
 import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { env, exit, kill } from 'node:process'
+import { env, execPath, exit } from 'node:process'
 import { setTimeout as espera } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 
@@ -11,15 +11,20 @@ if (!env.GITHUB_ACTIONS) throw new Error('Só numa máquina descartável: troca 
 const raiz = mkdtempSync(join(tmpdir(), 'prova-'))
 const local = join(homedir(), '.local', 'bin')
 mkdirSync(local, { recursive: true })
+// Só o shell de login conhece esta pasta: se o chat abre, o app leu o PATH dele.
+const soDoShell = join(raiz, 'bin')
+mkdirSync(soDoShell)
+symlinkSync(execPath, join(soDoShell, 'node-da-pessoa'))
+for (const arquivo of ['.zprofile', '.bash_profile']) appendFileSync(join(homedir(), arquivo), `\nexport PATH="${soDoShell}:$PATH"\necho oi\n`)
 // Um filho no mesmo grupo e um neto em outro, como os comandos que o Claude roda.
 writeFileSync(
   join(local, 'claude'),
   `#!/bin/sh
 if [ "$1" != "-p" ] && [ "$1" != "auth" ]; then
   sleep 98765 &
-  node -e "require('child_process').spawn('sleep',['98766'],{detached:true,stdio:'ignore'});setInterval(()=>{},1000)" &
+  node-da-pessoa -e "require('child_process').spawn('sleep',['98766'],{detached:true,stdio:'ignore'});setInterval(()=>{},1000)" &
 fi
-exec node "${resolve('e2e/claude-de-mentira.mjs')}" "$@"
+exec node-da-pessoa "${resolve('e2e/claude-de-mentira.mjs')}" "$@"
 `,
 )
 chmodSync(join(local, 'claude'), 0o755)
@@ -34,7 +39,8 @@ const ate = async (nome, condicao, prazo = 40_000) => {
 
 const app = spawn('dist/mac-arm64/Chat Deck.app/Contents/MacOS/Chat Deck', [`--user-data-dir=${raiz}/dados`, '--remote-debugging-port=9333', '--use-mock-keychain'], {
   stdio: 'inherit',
-  env: { ...env, CENTRAL_TESTE: raiz, CLAUDE_CONFIG_DIR: join(raiz, 'claude') },
+  // O PATH que o Finder dá.
+  env: { ...env, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', CENTRAL_TESTE: raiz, CLAUDE_CONFIG_DIR: join(raiz, 'claude') },
 })
 let falhou = false
 try {
@@ -62,10 +68,13 @@ try {
   const b = await cria('Beta')
   await ate('outro chat abre', () => parado(b))
   await tela.screenshot({ path: 'prova.png' }).catch(() => undefined)
-  kill(app.pid, 'SIGKILL')
-  await espera(5000)
-  console.log(`info  depois de derrubar o app sobraram ${vivos()} processos`)
-  console.log(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,pgid=,command=']).toString().split('\n').filter((l) => /9876[56]|claude-de-mentira/.test(l)).join('\n'))
+  // A máquina pode negar estes pedidos entre programas; por isso só informam.
+  const tenta = (nome, faz, condicao) => Promise.resolve().then(faz).then(() => ate(nome, condicao, 20_000)).catch((erro) => console.log(`info  ${nome}: ${erro.message.split('\n')[0]}`))
+  const janelas = () => navegador.contexts()[0].pages().length
+  await tela.close()
+  await ate('fechar a janela mantém o chat', () => janelas() === 0 && vivos() >= 4)
+  await tenta('abrir de novo pelo sistema reabre a janela', () => execFileSync('/usr/bin/open', [resolve('dist/mac-arm64/Chat Deck.app')]), () => janelas() === 1)
+  await tenta('sair pelo sistema encerra os chats e o app', () => execFileSync('/usr/bin/osascript', ['-e', `tell application "System Events" to tell (first process whose unix id is ${app.pid}) to keystroke "q" using command down`]), () => vivos() === 0 && app.exitCode !== null)
 } catch (erro) {
   falhou = true
   console.log(erro.message)

@@ -4,11 +4,15 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { idSchema } from '../nucleo/contratos'
+import { iniciosNoMac, NO_MAC } from './sistema'
 
 const TASKLIST = 'C:\\Windows\\System32\\tasklist.exe'
 const executar = promisify(execFile)
 
-const sessaoSchema = z.object({ pid: z.number().int().positive(), sessionId: idSchema, status: z.string().optional() })
+const sessaoSchema = z.object({ pid: z.number().int().positive(), sessionId: idSchema, status: z.string().optional(), startedAt: z.number().optional().catch(undefined) })
+type Sessao = z.infer<typeof sessaoSchema>
+/** O `ps` arredonda para o segundo, e o relógio pode ter sido acertado. */
+const FOLGA_DO_INICIO_MS = 5_000
 
 async function lerJson(caminho: string): Promise<unknown> {
   try {
@@ -52,11 +56,21 @@ export async function sessoesAbertas(pastaDoClaude: string): Promise<Set<string>
 }
 
 /**
+ * No Mac o nome do processo muda conforme a instalação: `claude`, o número da versão ou `node`. O horário não depende disso:
+ * o Claude grava a sessão logo depois de nascer, e quem herdou o pid nasceu depois dela.
+ */
+export function mantemAsDaEpoca(inicios: ReadonlyMap<number, number>, sessoes: Sessao[]): Set<string> {
+  const mesma = ({ pid, startedAt }: Sessao) => inicios.has(pid) && (startedAt === undefined || inicios.get(pid)! <= startedAt + FOLGA_DO_INICIO_MS)
+  return new Set(sessoes.filter(mesma).map(({ sessionId }) => sessionId))
+}
+
+/**
  * Depois de uma queda de energia o arquivo da sessão fica, e o Windows pode dar o mesmo pid a outro programa:
  * por isso o nome do processo também conta. A consulta leva meio segundo: é uma só para todas as sessões.
  */
-async function mantemAsDo(executavel: string, sessoes: { pid: number; sessionId: string }[]): Promise<Set<string>> {
+async function mantemAsDo(executavel: string, sessoes: Sessao[]): Promise<Set<string>> {
   if (!sessoes.length) return new Set()
+  if (NO_MAC) return mantemAsDaEpoca(await iniciosNoMac(), sessoes)
   const { stdout } = await executar(TASKLIST, ['/FI', `IMAGENAME eq ${executavel}`, '/FO', 'CSV', '/NH'], { windowsHide: true })
   const pids = new Set([...stdout.matchAll(/^"[^"]*","(\d+)"/gm)].map(([, pid]) => Number(pid)))
   return new Set(sessoes.filter(({ pid }) => pids.has(pid)).map(({ sessionId }) => sessionId))

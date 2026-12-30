@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { descendentes, NO_MAC } from '../src/claude/sistema'
 import type { Central, EstadoDaTela } from '../src/nucleo/contratos'
 
 declare global {
@@ -26,6 +27,16 @@ async function sobe(): Promise<void> {
 
 /** Mata a árvore inteira, como uma queda de energia: nada do app consegue se despedir. */
 function derruba(): void {
+  if (NO_MAC) {
+    for (const pid of descendentes(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=']).toString(), [app.process().pid!])) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // Já saiu.
+      }
+    }
+    return
+  }
   execFileSync('C:\\Windows\\System32\\taskkill.exe', ['/PID', String(app.process().pid), '/T', '/F'], { stdio: 'ignore' })
 }
 
@@ -57,6 +68,8 @@ async function par(): Promise<[string, string]> {
 
 test.beforeEach(async () => {
   pasta = mkdtempSync(join(tmpdir(), 'central-e2e-'))
+  // No Mac a pasta temporária é um atalho, e o Claude grava o caminho de verdade.
+  if (NO_MAC) pasta = realpathSync(pasta)
   await sobe()
   await ajudas(false)
 })
@@ -320,6 +333,7 @@ test('o link do terminal abre no navegador, e só se for da web', async () => {
 })
 
 test('a versão nova aparece na tela, e atualizar abre o instalador e fecha o app', async () => {
+  test.skip(NO_MAC, 'No Mac a versão nova é instalada à mão.')
   const entrega = join(pasta, 'atualizacao')
   mkdirSync(entrega, { recursive: true })
   // Faz as vezes do instalador: abre e sai sem mexer em nada.
@@ -356,7 +370,9 @@ test('chat não ligado não recebe', async () => {
 test('sair fecha todos os chats e a janela não acessa o Node', async () => {
   await par()
   expect(await tela.evaluate(() => 'require' in window || 'process' in window)).toBe(false)
-  const vivos = () =>
+  const noMac = () =>
+    String(execFileSync('/bin/ps', ['-axo', 'command=']).toString().split('\n').filter((linha) => linha.includes('claude-de-mentira') && linha.includes(basename(pasta))).length)
+  const noWindows = () =>
     execFileSync('powershell.exe', [
           '-NoProfile',
           '-Command',
@@ -364,6 +380,7 @@ test('sair fecha todos os chats e a janela não acessa o Node', async () => {
     ])
       .toString()
       .trim()
+  const vivos = NO_MAC ? noMac : noWindows
   expect(vivos()).toBe('2')
   void app.close().catch(() => undefined)
   await expect.poll(vivos, { timeout: 30_000 }).toBe('0')
@@ -439,4 +456,19 @@ test('com as ajudas ligadas, quem começa confere a conta, traz uma conversa e p
   await tela.getByRole('button', { name: 'Prepare this project' }).filter({ visible: true }).click()
   await nasce('Preparation')
   await frase('Preparation').toContain('ouvi: Prepare this project.')
+})
+
+test('no Mac, o menu tem copiar e colar sem recarregar, e o Dock reabre a janela', async () => {
+  test.skip(!NO_MAC, 'Só no Mac.')
+  const papeis = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu!.items.map((item) => String(item.role).toLowerCase())))
+  expect(papeis).toEqual(expect.arrayContaining(['copy', 'paste', 'selectall', 'quit', 'close']))
+  expect(papeis.filter((papel) => /reload|devtools/.test(papel))).toEqual([])
+  await cria('Alfa')
+  await chega('Alfa', 'parado')
+  await tela.close()
+  const reaberta = app.waitForEvent('window')
+  await app.evaluate(({ app: programa }) => void programa.emit('activate'))
+  tela = await reaberta
+  await tela.waitForFunction(() => 'central' in window)
+  expect((await card('Alfa')).atividade).toBe('parado')
 })

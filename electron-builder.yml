@@ -8,7 +8,13 @@ asarUnpack: ['node_modules/node-pty/**']
 npmRebuild: false
 win: { target: nsis, icon: recursos/icone.png }
 # Sem conta da Apple: assinatura ad-hoc, e a pessoa libera o app na primeira abertura.
-mac: { target: [{ target: dmg, arch: arm64 }], identity: '-', hardenedRuntime: false, category: public.app-category.developer-tools }
+mac:
+  target: [{ target: dmg, arch: arm64 }]
+  icon: recursos/icone-mac.png
+  files: [recursos/bandejaTemplate.png, recursos/bandejaTemplate@2x.png]
+  identity: '-'
+  hardenedRuntime: false
+  category: public.app-category.developer-tools
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

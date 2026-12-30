@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { Card } from '../nucleo/contratos'
 import { acharClaude, ambienteDoClaude, argumentosDoClaude } from './comando'
+import { NO_MAC } from './sistema'
 
 const card: Card = {
   id: '0b0f7d0e-1111-4111-8111-111111111111',
@@ -37,7 +38,7 @@ function criar(...partes: string[]): string {
   return caminho
 }
 
-it('prefere o claude.exe da pasta da pessoa e depois procura no PATH, sem aceitar .cmd', () => {
+it.skipIf(NO_MAC)('prefere o claude.exe da pasta da pessoa e depois procura no PATH, sem aceitar .cmd', () => {
   const env = { USERPROFILE: join(raiz, 'pessoa'), PATH: `.;${join(raiz, 'npm')};"${join(raiz, 'bin')}"` }
   criar('npm', 'claude.cmd')
   expect(() => acharClaude(env)).toThrow('Couldn’t find claude.exe')
