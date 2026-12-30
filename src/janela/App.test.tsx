@@ -469,3 +469,14 @@ it('apaga um projeto inteiro em Todos, e a conversa só quando a pessoa marca', 
   expect(configurar).toHaveBeenCalledExactlyOnceWith({ abas: { blog: { posicao: 0 } } })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('o topo da lista de chats mostra o nome do projeto aberto', async () => {
+  const central = centralQueGuarda(tresProjetos())
+  await central.configurar({ abas: { horta: { nome: 'Horta da vó' } } })
+  render(<App central={central} />)
+  const topo = () => screen.getByRole('region', { name: 'Chats' }).querySelector('h2')!.textContent
+  await clicar('Horta da vó')
+  expect(topo()).toBe('Horta da vó')
+  await clicar('All')
+  expect(topo()).toBe('All')
+})

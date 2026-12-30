@@ -9,6 +9,7 @@ import { andamento, detalheDoAntigo, ESTADOS, estadoDe, textoEsperando } from '.
 const ARRASTADO = 'application/x-card'
 
 interface Props {
+  titulo: string
   cards: CardNaTela[]
   /** Só em All: lá os chats de vários projetos se misturam. */
   projetoDe?: (card: CardNaTela) => string
@@ -23,7 +24,7 @@ interface Props {
   pedir: (tipo: PedidoDoChat, id: string) => void
 }
 
-export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, aoLimpar, pedir }: Props) {
+export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central, tentar, aoFocar, aoAbrir, aoCriar, aoLimpar, pedir }: Props) {
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const daVez = cards.filter((card) => !ehAntigo(card))
@@ -50,7 +51,7 @@ export function Chats({ cards, projetoDe, focado, ligadosAoFoco, central, tentar
   return (
     <section className="chats" aria-label="Chats">
       <header>
-        <h2>{daVez.length === 1 ? '1 open chat' : `${daVez.length} open chats`}</h2>
+        <h2 title={titulo}>{titulo}</h2>
         <button type="button" id="novo-chat" className="principal" onClick={aoCriar}>
           New chat
         </button>
