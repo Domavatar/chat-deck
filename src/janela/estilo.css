@@ -803,7 +803,7 @@ button.perigo {
 
   /* Dois chats à vista: quem cede é a lista dos antigos. */
   .chats:has(.faixa) .lista-de-chats {
-    min-height: 136px;
+    min-height: 146px;
   }
 
   .chats:has(.faixa) .antigos {
@@ -1216,6 +1216,10 @@ fieldset {
   border: 0;
 }
 
+fieldset:has(.cores) {
+  margin-top: 6px;
+}
+
 legend {
   padding: 0 0 6px;
   font-weight: 600;
@@ -1337,6 +1341,10 @@ button.sozinho {
 .linha .todas {
   flex: 1;
   min-height: 22px;
+}
+
+.linha .todas input {
+  flex: none;
 }
 
 .linha > span.fraco {

@@ -148,7 +148,7 @@ export function Importar({ central, aoImportar, aviso, tentar, aoFechar }: Comum
             <button type="button" onClick={aoFechar}>
               Cancel
             </button>
-            <button type="button" className="principal" disabled={escolhidas.length === 0} onClick={importar}>
+            <button type="button" className={escolhidas.length > 0 ? 'principal' : undefined} disabled={escolhidas.length === 0} onClick={importar}>
               {escolhidas.length === 0 ? 'Import' : `Import ${quantosChats(escolhidas.length)}`}
             </button>
           </div>
