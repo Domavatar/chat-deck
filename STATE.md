@@ -1,5 +1,5 @@
 # STATE: central-de-chats
-_Atualizado em: 29/12/2026_
+_Atualizado em: 30/12/2026_
 
 ## Objetivo atual
 App próprio para Windows, com cards de chats ligados entre si, no lugar do nodeterm.
@@ -31,16 +31,19 @@ App próprio para Windows, com cards de chats ligados entre si, no lugar do node
 - Interface nova: projetos, chats e terminal em três colunas, só modo escuro, textos em inglês. Substitui as abas, os cards e o recolher descritos acima. Bolas: azul trabalhando, verde terminou.
 - Old chats são os que dormem ou estão pausados (`ehAntigo`, em `src/nucleo/regras.ts`); Old projects são os de `config.abas` fechados, que reabrem se um chat deles chamar a pessoa. A ordem vem de `aberto_em`.
 - Na subida, quem dormia continua dormindo (`dormindo` no banco); acordam os outros, os "Always awake" e quem tem mensagem na fila.
+- Animação reduzida (`prefersReducedMotion` no arquivo de `--settings`, em `src/claude/canal.ts`), aprovada pela pessoa em 30/12/2026: cada quadro da animação gastava CPU do app em todos os terminais, até fora da tela. A tela cheia do Claude foi medida e descartada. Números em `docs/planos/desempenho.md`.
 - Memória com 4 chats em 24/12/2026: 210 MB com a janela aberta, 158 MB na bandeja.
 
 ## Próximo passo exato
-Versão 0.6.0 em `feat/tres-colunas`, com PR aberto: a interface nova em três colunas. `npm run check` com 162 testes e E2E inteiro, 23 de 23, em 29/12/2026. Depois do merge, apagar a branch no GitHub e local.
+Versão 0.6.0 na `main` (PR 10) e instalada em 29/12/2026. Conferido no app de verdade: banco na versão 4, íntegro, com os mesmos 41 cards e 17 ligações; 24 dos 28 não pausados abriram em 74 s, e os outros 4 têm pasta que não existe mais. Com os chats abrindo, a janela usou 42% de um núcleo; parada, 0,3%.
 
-A pessoa instala pelo botão de atualizar (o app dela ainda é o 0.3.0) e avisa. Conferir então a versão, os cards e as ligações, a pasta `atualizacao` apagada, a bandeja, a notificação do Windows e o seletor de pasta, que ninguém viu na tela nova. Essa primeira subida acorda todos os não pausados, porque o banco ainda não sabe quem dormia.
+Olhar com a pessoa: a bandeja, a notificação do Windows e o seletor de pasta na tela nova. Os próximos pedidos entram em `feat/desempenho-2`, só local, que já tem a animação reduzida; falta subir a versão, rodar o E2E, gerar o instalador e abrir o PR quando a pessoa avisar.
+
+Depois de instalar: medir o app com vários chats trabalhando. O principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
 
 Abertas com a pessoa: o nome do app (segue "Central de chats") e se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
 
-Faltam as provas de 4 horas ligado e de volta após reiniciar o PC, e medir subida e CPU da janela no app instalado.
+Faltam as provas de 4 horas ligado e de volta após reiniciar o PC.
 
 ## Armadilhas
 - Com a CPU em 100%, o `taskkill` leva 2 s sozinho e já passou de 20 s na disputa. O `encerrar` espera 9 s (eram 5) e segue; o teste da árvore ainda pode falhar com a máquina cheia. Trocar o método está com o chat de desempenho.
