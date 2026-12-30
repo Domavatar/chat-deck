@@ -3,6 +3,7 @@ import type { CardNaTela, Uso } from '../nucleo/contratos'
 import { maisRecente, ultimaAbertura } from '../nucleo/regras'
 import { Icone } from './Icone'
 import { Item, Menu } from './Menu'
+import { ATALHOS, comAtalho } from './sistema'
 import { andamento, nomeComAndamento, quandoAbriu, quandoRenova, siglas } from './textos'
 
 export interface Projeto {
@@ -42,7 +43,7 @@ export function Projetos(p: Props) {
   const [mostraAntigos, setMostraAntigos] = useState(false)
   const [sobre, setSobre] = useState<string | null>(null)
   const curtos = siglas(abertos.map(({ nome }) => nome))
-  const textoDoEncolher = `${encolhida ? 'Show project names' : 'Collapse projects'} (Ctrl+B)`
+  const textoDoEncolher = `${encolhida ? 'Show project names' : 'Collapse projects'} (${ATALHOS.encolher})`
   // All não mostra bola: quem mostra atividade é cada projeto.
   const deTodos = { ...andamento(abertos.flatMap(({ cards }) => cards)), rodando: 0, terminaram: 0 }
 
@@ -62,7 +63,7 @@ export function Projetos(p: Props) {
     },
     onKeyDown: (e: KeyboardEvent) => {
       const lado = { ArrowUp: -1, ArrowDown: 1 }[e.key]
-      if (!lado || !e.ctrlKey || !e.shiftKey) return
+      if (!lado || !comAtalho(e) || !e.shiftKey) return
       e.preventDefault()
       const vizinho = abertos[abertos.findIndex(({ id }) => id === projeto) + lado]
       if (vizinho) aoMover(projeto, vizinho.id)
@@ -89,7 +90,7 @@ export function Projetos(p: Props) {
               encolhida={encolhida}
               ativo={atual === id}
               sinais={andamento(cards)}
-              dica="Drag to change the order, or use Ctrl+Shift+Up and Down"
+              dica={`Drag to change the order, or use ${ATALHOS.mover}`}
               aoClicar={() => aoEscolher(id)}
             />
             {!encolhida && (

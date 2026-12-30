@@ -9,6 +9,7 @@ import { Faixa, useDica } from './Faixa'
 import { Importar } from './Importar'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
 import { Projetos, TODOS, type Projeto } from './Projetos'
+import { ATALHOS, comAtalho, MAC } from './sistema'
 import { Terminal } from './Terminal'
 import { agrupar, andamento, MAXIMO_DE_TERMINAIS, precisam, quandoAbriu, quantosChats, quemAbrir, textoDoErro } from './textos'
 
@@ -62,9 +63,9 @@ export function App({ central }: { central: Central }) {
   useEffect(() => localStorage.setItem('encolhida', encolhida ? 'sim' : 'não'), [encolhida])
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
-      if (!e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'b') return
-      // No terminal, Ctrl+B é do Claude Code: manda a tarefa para segundo plano.
-      if ((e.target as Element).closest('.tela, dialog')) return
+      if (!comAtalho(e) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'b') return
+      // No terminal, Ctrl+B é do Claude Code: manda a tarefa para segundo plano. Cmd+B não é de ninguém.
+      if ((e.target as Element).closest(MAC ? 'dialog' : '.tela, dialog')) return
       e.preventDefault()
       setEncolhida((antes) => !antes)
     }
@@ -348,7 +349,7 @@ export function App({ central }: { central: Central }) {
           <Abertura central={central} tentar={tentar} aoImportar={() => pedir({ tipo: 'importar' })} aoCriar={(pasta) => pedir({ tipo: 'primeiro-chat', pasta })} aoPular={encerrarAbertura} />
         )}
         {cards.length > 0 && abertos.length === 0 && (
-          <p className="vazio">Click a chat to open its terminal. Ctrl+click opens it beside, up to {MAXIMO_DE_TERMINAIS}.</p>
+          <p className="vazio">Click a chat to open its terminal. {ATALHOS.aoLado} opens it beside, up to {MAXIMO_DE_TERMINAIS}.</p>
         )}
         {abertos.length > 0 && (
           <div className="terminais">
