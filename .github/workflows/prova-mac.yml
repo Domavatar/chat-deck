@@ -26,6 +26,8 @@ jobs:
           codesign -dv "dist/mac-arm64/Chat Deck.app" 2>&1 | grep -E "Signature|Identifier"
           spctl -a -vv "dist/mac-arm64/Chat Deck.app" || true
           find "dist/mac-arm64/Chat Deck.app" -name spawn-helper -exec ls -l {} +
+      - uses: actions/upload-artifact@v4
+        with: { name: instalador-mac, path: dist/*.dmg, retention-days: 1, compression-level: 0, if-no-files-found: error }
       - name: App empacotado
         if: always()
         timeout-minutes: 3
