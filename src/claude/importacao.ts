@@ -62,11 +62,10 @@ async function mantemAsDo(executavel: string, sessoes: { pid: number; sessionId:
   return new Set(sessoes.filter(({ pid }) => pids.has(pid)).map(({ sessionId }) => sessionId))
 }
 
-export async function abertasEmOutroClaude(pastaDoClaude: string): Promise<Set<string>> {
-  return mantemAsDo('claude.exe', await sessoesVivas(pastaDoClaude))
+export async function abertasEmOutroClaude(pastaDoClaude: string, interessa: (sessaoId: string) => boolean, executavel = 'claude.exe'): Promise<Set<string>> {
+  return mantemAsDo(executavel, (await sessoesVivas(pastaDoClaude)).filter(({ sessionId }) => interessa(sessionId)))
 }
 
 export async function abertaEmOutroClaude(pastaDoClaude: string, sessaoId: string, executavel = 'claude.exe'): Promise<boolean> {
-  const sessoes = (await sessoesVivas(pastaDoClaude)).filter(({ sessionId }) => sessionId === sessaoId)
-  return (await mantemAsDo(executavel, sessoes)).has(sessaoId)
+  return (await abertasEmOutroClaude(pastaDoClaude, (outra) => outra === sessaoId, executavel)).has(sessaoId)
 }

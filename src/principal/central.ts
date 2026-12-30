@@ -339,7 +339,7 @@ export class CentralDeChats {
     return { conversas: conversas.map(({ conversa }) => conversa), semPasta }
   }
 
-  /** Procura de novo no disco: o que veio da janela só escolhe entre as conversas achadas. */
+  /** O caminho sai dos nomes que estão no disco: o que veio da janela só escolhe entre eles, e as outras conversas não são lidas. */
   async importarConversas(ids: string[]): Promise<{ vieram: number; ficaram: number }> {
     const { banco, pastaDoClaude } = this.o
     const pedidas = new Set(ids)
