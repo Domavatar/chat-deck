@@ -3,7 +3,7 @@
   "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "Linked Claude Code chats in one window, for Windows",
+  "description": "Linked Claude Code chats in one window, for Windows and Mac",
   "author": "Domavatar",
   "main": "out/main/index.js",
   "engines": {
