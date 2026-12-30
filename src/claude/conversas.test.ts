@@ -4,6 +4,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { acharConversas } from './conversas'
 
+const lidos: string[] = []
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof import('node:fs/promises')>()
+  return { ...fs, open: (caminho: string, modo: string) => (lidos.push(caminho), fs.open(caminho, modo)) }
+})
 const abertas = new Set<string>()
 vi.mock('./importacao', () => ({ abertasEmOutroClaude: async () => abertas }))
 
@@ -88,6 +93,13 @@ it('a mesma conversa em dois projetos aparece uma vez, a mais recente; sem data,
     ['nova', Date.parse('2026-12-05T10:00:00.000Z')],
     ['sem data', 1_000_000],
   ])
+})
+
+it('com ids escolhidos, abre só os arquivos deles', async () => {
+  for (const n of [1, 2, 3]) gravar(`${id(n)}.jsonl`, [pedido('oi')])
+  lidos.length = 0
+  expect((await achar((sessaoId) => sessaoId === id(2))).conversas).toHaveLength(1)
+  expect(lidos).toEqual([join(raiz, 'projects', 'C--loja', `${id(2)}.jsonl`)])
 })
 
 it('marca a que está aberta em outro Claude', async () => {

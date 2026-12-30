@@ -74,10 +74,10 @@ export interface ConversaNoDisco {
   caminho: string
 }
 
-/** Uma de cada vez, para o app seguir respondendo. `interessa` é perguntado antes de abrir o arquivo. */
+/** Uma de cada vez, para o app seguir respondendo. `interessa` é perguntado antes de abrir o arquivo: a importação lê só as conversas pedidas. */
 export async function acharConversas(pastaDoClaude: string, interessa: (sessaoId: string) => boolean): Promise<{ conversas: ConversaNoDisco[]; semPasta: number }> {
   const projetos = join(pastaDoClaude, 'projects')
-  const abertas = await abertasEmOutroClaude(pastaDoClaude)
+  const abertas = await abertasEmOutroClaude(pastaDoClaude, interessa)
   const achadas = new Map<string, ConversaNoDisco>()
   let semPasta = 0
   for (const projeto of await readdir(projetos).catch(() => [])) {
