@@ -1,5 +1,6 @@
 // Faz o papel do claude no E2E: mesmos argumentos, hooks, conversa em JSONL e ferramentas MCP.
 // Pedidos: "demora N" segura a resposta N ms; "usa enviar <chat> <texto>" chama a ferramenta; "chama <ferramenta> <json>" usa qualquer uma; "perde o aviso" cala o UserPromptSubmit seguinte; "/clear" troca a sessão.
+// Um pedido na linha de comando é respondido logo que o chat abre.
 // Com "-p", responde o uso do plano e sai. Com "auth status", diz que há conta e sai.
 // "pergunta N" pede permissão e, depois de um "s", roda uma ferramenta por N ms.
 // "link <endereço>" escreve um link com o texto "abre-aqui".
@@ -110,7 +111,11 @@ process.stdin.setRawMode?.(true)
 process.stdin.setEncoding('utf8')
 let linha = ''
 const lento = existsSync(join(process.env.CENTRAL_TESTE, 'inicio-lento')) ? 25_000 : 0
-let fila = new Promise((r) => setTimeout(r, lento)).then(() => hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' })).then(() => console.log(`pronto ${sessao}`))
+const primeiro = args.length > 2 && !args.at(-1).startsWith('-') ? args.at(-1) : ''
+let fila = new Promise((r) => setTimeout(r, lento))
+  .then(() => hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' }))
+  .then(() => console.log(`pronto ${sessao}`))
+  .then(() => primeiro && responde(primeiro))
 process.stdin.on('data', (dados) => {
   if (dados === '\x1b') return interrompe()
   if (aprova && dados === 's') return aprova()

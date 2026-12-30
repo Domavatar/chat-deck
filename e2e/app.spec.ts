@@ -42,6 +42,10 @@ const digita = (id: string, texto: string) => tela.evaluate(([i, t]) => window.c
 const chega = (nome: string, atividade: string) => expect.poll(async () => (await card(nome)).atividade, { timeout: 60_000 }).toBe(atividade)
 const frase = (nome: string) => expect.poll(async () => (await card(nome)).ultimaFrase, { timeout: 90_000 })
 
+/** O banco vazio nasce com elas ligadas, como numa instalação nova. */
+const ajudas = (liga: boolean) =>
+  tela.evaluate((l) => window.central.configurar({ ajudas: { preparar: l, habitos: l, comecos: l, abertura: l, dicas: l } }), liga)
+
 async function par(): Promise<[string, string]> {
   const a = await cria('Alfa')
   const b = await cria('Beta')
@@ -54,6 +58,7 @@ async function par(): Promise<[string, string]> {
 test.beforeEach(async () => {
   pasta = mkdtempSync(join(tmpdir(), 'central-e2e-'))
   await sobe()
+  await ajudas(false)
 })
 
 test.afterEach(() => {
@@ -407,4 +412,31 @@ test('a aba arrastada muda de lugar, e apagar o projeto em definitivo leva a con
   await expect(tela.getByRole('dialog')).toBeHidden({ timeout: 30_000 })
   expect((await estado()).cards.map((c) => c.nome)).toEqual(['Alfa'])
   expect([existsSync(velha), existsSync(fica)]).toEqual([false, true])
+})
+
+test('com as ajudas ligadas, quem começa confere a conta, traz uma conversa e prepara o projeto', async () => {
+  const loja = join(pasta, 'loja')
+  const conversas = join(pasta, 'claude', 'projects', 'antigas')
+  mkdirSync(loja)
+  mkdirSync(conversas, { recursive: true })
+  const sessionId = '0b0f7d0e-1111-4111-8111-000000000001'
+  const linhas = [
+    { type: 'user', sessionId, cwd: loja, message: { role: 'user', content: 'oi' } },
+    { type: 'custom-title', sessionId, customTitle: 'Vitrine' },
+  ]
+  writeFileSync(join(conversas, `${sessionId}.jsonl`), linhas.map((linha) => `${JSON.stringify(linha)}\n`).join(''))
+
+  await ajudas(true)
+  await expect(tela.getByText('Your account is connected')).toBeVisible({ timeout: 60_000 })
+  await tela.getByRole('button', { name: 'Choose chats' }).click()
+  await tela.getByLabel('Select all').check()
+  await tela.getByRole('button', { name: 'Import 1 chat' }).click()
+  await tela.getByRole('button', { name: 'Done' }).click()
+  expect(await card('Vitrine')).toMatchObject({ pausado: true, pasta: loja, sessaoId: sessionId })
+  expect((await estado()).ajudas?.abertura).toBe(false)
+
+  await tela.locator('.projeto', { hasText: 'loja' }).getByRole('button', { name: 'loja', exact: true }).click()
+  await tela.getByRole('button', { name: 'Prepare this project' }).filter({ visible: true }).click()
+  await nasce('Preparation')
+  await frase('Preparation').toContain('ouvi: Prepare this project.')
 })

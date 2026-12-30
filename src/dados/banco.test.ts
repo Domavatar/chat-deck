@@ -91,12 +91,12 @@ it('muda card e config, e a cópia abre com o mesmo conteúdo', () => {
   const { id } = card('a')
   banco.mudarCard(id, { pausado: true, modelo: 'haiku' })
   banco.marcarTurno(id, true)
-  expect(banco.lerConfig()).toEqual({ iniciaComWindows: true, minutosParaDormir: 30 })
+  expect(banco.lerConfig()).toMatchObject({ iniciaComWindows: true, minutosParaDormir: 30 })
   banco.gravarConfig({ minutosParaDormir: 10 })
   banco.copiarPara(join(dir, 'copia.db'))
   const copia = abrirBanco(join(dir, 'copia.db'))
   expect(copia.obterCard(id)).toMatchObject({ pausado: true, sempreAcordado: false, emTurno: true, modelo: 'haiku' })
-  expect(copia.lerConfig()).toEqual({ iniciaComWindows: true, minutosParaDormir: 10 })
+  expect(copia.lerConfig()).toMatchObject({ iniciaComWindows: true, minutosParaDormir: 10 })
   copia.fechar()
 })
 
@@ -129,7 +129,7 @@ it('a confirmação só vale para o destino, e a falha pode ser tentada de novo'
 it('guarda o nome e o fechamento das abas', () => {
   const abas = { loja: { nome: 'Site', fechada: true } }
   banco.gravarConfig({ abas })
-  expect(banco.lerConfig()).toEqual({ iniciaComWindows: true, minutosParaDormir: 30, abas })
+  expect(banco.lerConfig()).toMatchObject({ iniciaComWindows: true, minutosParaDormir: 30, abas })
 })
 
 it('quem vem da versão 1 passa a abrir em automático, e só quem estava no padrão antigo', () => {
