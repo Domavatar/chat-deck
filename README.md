@@ -27,6 +27,9 @@ A Windows app that brings your [Claude Code](https://code.claude.com/docs) chats
 - **Recovery.** Chats, links and messages are saved. When it opens, the app resumes the conversations that were open where they stopped; the ones that were asleep stay asleep.
 - **Memory savings.** An idle chat goes to sleep after 30 minutes and wakes up with a click or a message. The time is configurable.
 - **Status at a glance.** You can see who is working, who has finished, who needs you and how much of your Claude plan is used.
+- **Help for beginners.** A setup guide, project preparation, starting points for new chats, tips and good habits for Claude. Each one can be turned off in **Settings**.
+- **Import chats.** Brings in the Claude Code conversations already on the computer, from the terminal, an editor or another app.
+- **Six color palettes.**
 - **Up to four terminals side by side.**
 
 ## Languages and technologies
@@ -56,7 +59,7 @@ The interface and this README are in English. The code, its comments and the oth
 There is no published installer to download yet. Build your own:
 
 ```powershell
-git clone https://github.com/Domavatar/chat-deck.git
+git clone https://github.com/Domavatar/central-de-chats.git chat-deck
 cd chat-deck
 npm ci
 npm run instalador
@@ -74,6 +77,7 @@ Raise the version in `package.json` and run `npm run instalador` again. The app 
 | :-- | :-- |
 | Create a chat | **New chat**, or **New project** to start from a new folder |
 | Open the terminal | Click the chat; Ctrl+click opens it beside the ones already on screen |
+| Bring chats you already have | **Settings**, **Import chats...** |
 | Link two chats | Drag one chat onto the other, or use **Link to...** |
 | Have chats talk to each other | Ask in the terminal, for example: "ask Backend if the route is ready" |
 | Let a chat open others | **More**, **Can create, link and close chats** |
