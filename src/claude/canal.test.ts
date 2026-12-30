@@ -195,6 +195,10 @@ it('evento inválido ou falha do app respondem 200 vazio', async () => {
   expect([resposta.status, await resposta.json()]).toEqual([200, {}])
 })
 
+it('o Claude abre com a animação reduzida', async () => {
+  expect(JSON.parse(await readFile(canal.arquivoDeConfiguracao, 'utf8')).prefersReducedMotion).toBe(true)
+})
+
 it('os arquivos gerados não têm token, e o curl do SessionStart entrega o evento', async () => {
   const token = canal.registrar(A)
   const configuracao = await readFile(canal.arquivoDeConfiguracao, 'utf8')

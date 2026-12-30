@@ -215,6 +215,7 @@ export function App({ central }: { central: Central }) {
       </p>
       {cards.length > 0 && (
         <Chats
+          titulo={atual?.nome ?? 'All'}
           cards={naLista}
           projetoDe={atual ? undefined : (card) => projetoDe(card).nome}
           focado={focado}

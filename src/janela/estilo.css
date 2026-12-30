@@ -131,6 +131,7 @@ button.perigo {
 
 .nome,
 .frase,
+.chats h2,
 .terminal h2 {
   min-width: 0;
   overflow: hidden;

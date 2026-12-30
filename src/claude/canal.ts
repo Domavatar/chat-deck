@@ -351,7 +351,8 @@ export async function abrirCanal(opcoes: OpcoesDoCanal): Promise<Canal> {
   )
 
   await mkdir(opcoes.pastaDeArquivos, { recursive: true })
-  await writeFile(arquivoDeConfiguracao, JSON.stringify({ hooks }, null, 2))
+  // Cada quadro da animação chega como um pedaço separado e gasta CPU do app, até com o terminal fora da tela.
+  await writeFile(arquivoDeConfiguracao, JSON.stringify({ prefersReducedMotion: true, hooks }, null, 2))
   await writeFile(
     arquivoMcp,
     JSON.stringify({ mcpServers: { central: { type: 'http', url: `${url}/mcp`, headers: { Authorization: AUTORIZACAO } } } }, null, 2),
