@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
+import { CORES, type CardNaTela, type Central, type EstadoDaTela } from '../nucleo/contratos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
+import { Icone } from './Icone'
 import { quantosChats, textoImportados } from './textos'
 
 /** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
@@ -330,6 +331,20 @@ export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comu
           </span>
         </label>
       </form>
+      <fieldset>
+        <legend>Appearance</legend>
+        <div className="cores">
+          {CORES.map((cor) => (
+            <label key={cor}>
+              <input type="radio" name="cor" checked={cor === (estado.cor ?? 'blue')} onChange={() => tentar(() => central.configurar({ cor }))} />
+              <span className="amostra" data-cor={cor}>
+                <span>{cor === (estado.cor ?? 'blue') && <Icone desenho="feito" />}</span>
+              </span>
+              {cor[0]!.toUpperCase() + cor.slice(1)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <h3>Bring chats from nodeterm</h3>
       <p>The same chat can’t be open in both: close it in nodeterm before using it here.</p>
       <div className="linha">

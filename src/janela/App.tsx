@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import type { Abas, CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
 import { chamadosPrimeiro, ehAntigo, maisRecente, mesmaPasta, nomeDaPasta, ultimaAbertura } from '../nucleo/regras'
 import { Chats } from './Chats'
@@ -49,6 +49,12 @@ export function App({ central }: { central: Central }) {
     return parar
   }, [central, falhar])
 
+  const cor = estado && (estado.cor ?? 'blue')
+  useLayoutEffect(() => {
+    if (!cor) return
+    document.documentElement.dataset.cor = cor
+    localStorage.setItem('cor', cor)
+  }, [cor])
   useEffect(() => localStorage.setItem('encolhida', encolhida ? 'sim' : 'não'), [encolhida])
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
