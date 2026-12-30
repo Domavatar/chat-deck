@@ -1,6 +1,6 @@
 # Plano: app de chats para Windows
 
-Escrito em 24/12/2026. Estado: aprovado em 24/12/2026. Projeto pessoal, repositório privado `Domavatar/central-de-chats`.
+Escrito em 24/12/2026. Estado: aprovado em 24/12/2026. Projeto pessoal, repositório privado `Domavatar/chat-deck`.
 
 ## O que vamos entregar
 

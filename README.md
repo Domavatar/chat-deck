@@ -59,7 +59,7 @@ The interface and this README are in English. The code, its comments and the oth
 There is no published installer to download yet. Build your own:
 
 ```powershell
-git clone https://github.com/Domavatar/central-de-chats.git chat-deck
+git clone https://github.com/Domavatar/chat-deck.git
 cd chat-deck
 npm ci
 npm run instalador
