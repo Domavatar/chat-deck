@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { NO_MAC } from './sistema'
 import { abrirTerminal, type Terminal } from './terminal'
 
 // O node:child_process de verdade, só contando as chamadas.
@@ -59,7 +60,7 @@ afterEach(async () => {
 afterAll(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 
 describe('processo', () => {
-  it('não deixa conhost nem worker vivos, saindo sozinho ou encerrado', async () => {
+  it.skipIf(NO_MAC)('não deixa conhost nem worker vivos, saindo sozinho ou encerrado', async () => {
     const conhosts = () =>
       Number(
         execFileSync('powershell.exe', [
@@ -99,7 +100,7 @@ describe('processo', () => {
     await terminal.encerrar()
   })
 
-  it('encerrar vários juntos usa um taskkill só, mesmo com um que já sumiu', async () => {
+  it.skipIf(NO_MAC)('encerrar vários juntos usa um taskkill só, mesmo com um que já sumiu', async () => {
     const terminais = [abrir(['eco.cjs']), abrir(['arvore.cjs', '1']), abrir(['arvore.cjs', '1'])]
     let pids: number[] = []
     await ate(() => {
@@ -117,7 +118,7 @@ describe('processo', () => {
     ])
   }, 60_000)
 
-  it('ignora tamanho inválido e qualquer uso depois de encerrado', async () => {
+  it.skipIf(NO_MAC)('ignora tamanho inválido e qualquer uso depois de encerrado', async () => {
     const terminal = abrir(['eco.cjs'])
     for (const invalido of [0, -1, 1.5, NaN, Infinity, 40_000]) terminal.redimensionar(invalido, 30)
     await ate(() => expect(terminal.historico()).toContain('PRONTO'))

@@ -110,7 +110,11 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
   // Conferida antes: se o processo não nasce, o node-pty deixa o ConPTY que já criou.
   if (!statSync(pasta, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`A pasta não existe: ${pasta}`)
 
-  const pty = spawn(executavel, NO_MAC ? argumentos : argumentos.map(citar).join(' '), { cwd: pasta, env: ambiente, cols: colunas, rows: linhas })
+  const tamanho = { cwd: pasta, cols: colunas, rows: linhas }
+  const pty = NO_MAC
+    ? // Aberto pelo Finder, o app não tem TERM, e o Claude sairia quase sem cor.
+      spawn(executavel, argumentos, { ...tamanho, name: 'xterm-256color', env: { ...ambiente, COLORTERM: 'truecolor' } })
+    : spawn(executavel, argumentos.map(citar).join(' '), { ...tamanho, env: ambiente })
   // No Mac não há ConPTY: o node-pty fecha o que abriu.
   const agente = NO_MAC ? null : (pty as unknown as { _agent: AgenteDoPty })._agent
   const aoReceber = new Set<(dados: string) => void>()

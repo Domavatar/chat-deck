@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { abertaEmOutroClaude, sessaoOciosa, sessoesAbertas } from './importacao'
+import { NO_MAC } from './sistema'
 
 let raiz: string
 beforeEach(() => void (raiz = mkdtempSync(join(tmpdir(), 'central-importacao-'))))
@@ -28,7 +29,7 @@ it('devolve só as sessões de processo vivo', async () => {
   expect(await sessoesAbertas(join(raiz, 'nada'))).toEqual(new Set())
 })
 
-it('pid reaproveitado por outro programa não conta como conversa aberta', async () => {
+it.skipIf(NO_MAC)('pid reaproveitado por outro programa não conta como conversa aberta', async () => {
   gravar({ pid: process.pid, sessionId: id(1) }, 'sessions', 'viva.json')
   expect(await abertaEmOutroClaude(raiz, id(1))).toBe(false)
   expect(await abertaEmOutroClaude(raiz, id(1), 'node.exe')).toBe(true)
