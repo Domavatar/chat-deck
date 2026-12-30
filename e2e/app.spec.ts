@@ -472,3 +472,24 @@ test('no Mac, o menu tem copiar e colar sem recarregar, e o Dock reabre a janela
   await tela.waitForFunction(() => 'central' in window)
   expect((await card('Alfa')).atividade).toBe('parado')
 })
+
+test('no Mac, o app não segura o desligamento, e a subida seguinte recupera os chats', async () => {
+  test.skip(!NO_MAC, 'Só no Mac.')
+  const [a, b] = await par()
+  await digita(a, 'primeira')
+  await frase('Alfa').toBe('ouvi: primeira')
+  await digita(b, 'demora 60000')
+  await chega('Beta', 'trabalhando')
+  const processo = app.process()
+  const saiu = new Promise((pronto) => processo.once('exit', (...fim) => pronto(fim)))
+  await app.evaluate(({ app: programa, powerMonitor }) => {
+    setTimeout(() => {
+      powerMonitor.emit('shutdown')
+      programa.quit()
+    }, 100)
+  })
+  expect(await saiu).toEqual([0, null])
+  await sobe()
+  await chega('Alfa', 'parado')
+  await chega('Beta', 'interrompido')
+})

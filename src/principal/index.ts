@@ -3,7 +3,7 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, session, shell, Tray } from 'electron'
 import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
 import { completarPath, NO_MAC } from '../claude/sistema'
@@ -11,6 +11,7 @@ import { abrirBanco } from '../dados/banco'
 import type { Cor } from '../nucleo/contratos'
 import { estaInteiro, procurarAtualizacao } from './atualizacao'
 import { CentralDeChats } from './central'
+import { criarEncerramento } from './encerramento'
 import { criarPedidos } from './pedidos'
 
 // Sem GPU o app usa cerca de metade da memória (medido em 24/12/2026, docs/planos/app-de-chats.md).
@@ -208,16 +209,10 @@ async function subir(): Promise<void> {
     if (janela && !janela.isMinimized()) void nova.atualizarUso()
   }, USO_A_CADA_MS)
 
-  let saiu = false
-  app.on('before-quit', (evento) => {
-    if (saiu) return
-    evento.preventDefault()
-    void nova.encerrar().finally(() => {
-      banco.fechar()
-      saiu = true
-      app.quit()
-    })
-  })
+  const encerramento = criarEncerramento(nova, banco, () => app.quit())
+  // Também ao encerrar a sessão da pessoa.
+  if (NO_MAC) powerMonitor.on('shutdown', encerramento.sistemaVaiDesligar)
+  app.on('before-quit', encerramento.antesDeSair)
 
   const chats = nova.iniciar()
   if (!abriuComOSistema()) mostrar()

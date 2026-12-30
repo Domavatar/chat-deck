@@ -106,6 +106,8 @@ export class CentralDeChats {
         fechar: (id, alvo) => this.fecharPara(id, alvo),
       },
     })
+    // O sistema pode desligar enquanto o canal abre, e o banco já fechou.
+    if (this.fechando) return
     banco.recuperar()
     void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
@@ -154,19 +156,25 @@ export class CentralDeChats {
   }
 
   private async fecharTudo(): Promise<void> {
+    this.calar()
+    await Promise.all([...this.vivos.values()].map((vivo) => vivo.terminal?.encerrar()))
+    await this.canal.fechar()
+  }
+
+  /** Sem esperar os Claudes: quem chama pode fechar o banco em seguida. */
+  largar(): void {
+    this.calar()
+    void this.canal?.fechar()
+  }
+
+  /** O banco fecha logo depois: nada que chegue atrasado pode mais escrever nele. */
+  private calar(): void {
     this.fechando = true
     if (this.relogio) clearInterval(this.relogio)
     if (this.vigia) clearInterval(this.vigia)
     this.leituraDoUso?.abort()
     this.entrada?.abort()
-    await Promise.all(
-      [...this.vivos.values()].map((vivo) => {
-        // O banco fecha logo depois: um aviso de saída atrasado não pode mais escrever nele.
-        vivo.parar?.()
-        return vivo.terminal?.encerrar()
-      }),
-    )
-    await this.canal.fechar()
+    for (const vivo of this.vivos.values()) vivo.parar?.()
   }
 
   estado(): EstadoDaTela {
