@@ -106,8 +106,11 @@ const CONVERSA_LONGA = 150_000
 
 export const ehLonga = (tokens: number) => tokens >= CONVERSA_LONGA
 
+/** Caminho do Mac: nele a barra invertida é uma letra como as outras. */
+const doMac = (pasta: string) => pasta.startsWith('/')
+
 export function nomeDaPasta(pasta: string): string {
-  return pasta.split(/[\\/]/).filter(Boolean).at(-1) ?? pasta
+  return pasta.split(doMac(pasta) ? '/' : /[\\/]/).filter(Boolean).at(-1) ?? pasta
 }
 
 /** O chat antigo sai da lista principal e volta sozinho quando acorda. */
@@ -127,9 +130,13 @@ export const ultimaAbertura = (cards: ComData[]) => Math.max(0, ...cards.map((ca
 /** Para `sort`: última abertura primeiro, e quem não tem data no fim. */
 export const maisRecente = (a: ComData, b: ComData) => (b.abertoEm ?? 0) - (a.abertoEm ?? 0)
 
-const semVariacao = (pasta: string) => pasta.replace(/[\\/]+/g, '\\').replace(/\\$/, '').toLowerCase()
+const semVariacao = (pasta: string) =>
+  doMac(pasta)
+    ? // O mesmo acento pode vir escrito de duas formas, conforme quem gravou o caminho.
+      pasta.normalize('NFC').replace(/\/+/g, '/').replace(/(?<=.)\/$/, '').toLowerCase()
+    : pasta.replace(/[\\/]+/g, '\\').replace(/\\$/, '').toLowerCase()
 
-/** O Windows não distingue maiúsculas nem o lado da barra. */
+/** O Windows não distingue maiúsculas nem o lado da barra; o disco padrão do Mac, só as maiúsculas. */
 export const mesmaPasta = (a: string, b: string) => semVariacao(a) === semVariacao(b)
 
 const ABERTURA: Record<ModoDePermissao, number> = { plan: 0, default: 1, acceptEdits: 2, auto: 3 }
