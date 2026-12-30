@@ -26,7 +26,11 @@ export function criarPedidos(central: CentralDeChats, escolherPasta: () => Promi
       central.configurar(config)
       aoConfigurar()
     }),
-    importarDoNodeterm: um(z.tuple([]), () => central.importarDoNodeterm()),
+    listarConversas: um(z.tuple([]), () => central.listarConversas()),
+    importarConversas: um(z.tuple([z.array(idSchema).max(10_000)]), ([ids]) => central.importarConversas(ids)),
+    conferirPreparo: um(z.tuple([idSchema]), ([id]) => central.conferirPreparo(id)),
+    conferirClaude: um(z.tuple([]), () => central.conferirClaude()),
+    entrarNaConta: um(z.tuple([]), () => central.entrarNaConta()),
     atualizar: um(z.tuple([]), atualizar),
   }
 

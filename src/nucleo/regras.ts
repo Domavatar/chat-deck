@@ -91,6 +91,21 @@ export function textoDaMensagem(mensagem: Mensagem, nomeDaOrigem: string): strin
   ].join('\n')
 }
 
+/** Um texto qualquer nas regras do nome de um card. Pode sobrar vazio. */
+export const paraNome = (texto: string) =>
+  texto
+    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .trim()
+    .slice(0, 80)
+    // Sem a metade de um emoji cortado ao meio.
+    .replace(/[\ud800-\udbff]$/, '')
+    .trim()
+
+// O Claude resume a conversa sozinho perto de 367 mil tokens, ou de 200 mil quando a sessão está limitada: a dica chega antes nos dois casos.
+const CONVERSA_LONGA = 150_000
+
+export const ehLonga = (tokens: number) => tokens >= CONVERSA_LONGA
+
 export function nomeDaPasta(pasta: string): string {
   return pasta.split(/[\\/]/).filter(Boolean).at(-1) ?? pasta
 }
