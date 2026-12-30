@@ -22,6 +22,9 @@ export const novoCardSchema = z.strictObject({
   modoPermissao: z.enum(MODOS_DE_PERMISSAO).default('auto'),
   /** Conversa que já existe no Claude; sem ela, o card nasce com uma conversa nova. */
   sessaoId: idSchema.nullable().default(null),
+  podeCriarChats: z.boolean().optional(),
+  /** Vai ao Claude assim que o chat abre. O caractere nulo cortaria a linha de comando. */
+  primeiroPedido: z.string().trim().min(1).max(4000).refine((texto) => !texto.includes('\0')).optional(),
 })
 export type NovoCard = z.infer<typeof novoCardSchema>
 
@@ -96,11 +99,23 @@ export interface CardNaTela extends Card {
   mensagensEsperando: number
   /** Respondeu com o terminal fora da tela, e a pessoa ainda não abriu para ver. */
   terminou?: boolean
+  /** A conversa já ocupa boa parte do espaço do Claude. Só serve à dica. */
+  conversaLonga?: boolean
 }
 
 /** Por nome de projeto. Quem não aparece aqui tem a aba aberta, com o nome da pasta, depois das que têm posição. */
-const abasSchema = z.record(z.string().min(1).max(260), z.strictObject({ nome: nome.optional(), fechada: z.boolean().optional(), posicao: z.number().int().min(0).optional() }))
+const abasSchema = z.record(z.string().min(1).max(260), z.strictObject({ nome: nome.optional(), fechada: z.boolean().optional(), posicao: z.number().int().min(0).optional(), semPreparo: z.boolean().optional() }))
 export type Abas = z.infer<typeof abasSchema>
+
+/** As ajudas para quem começa. Cada uma se desliga em Settings. */
+const ajudasSchema = z.strictObject({ preparar: z.boolean(), habitos: z.boolean(), comecos: z.boolean(), abertura: z.boolean(), dicas: z.boolean() })
+export type Ajudas = z.infer<typeof ajudasSchema>
+
+export const DICAS = ['precisa', 'dormiu', 'ligar', 'longa', 'terminou', 'parar'] as const
+export type Dica = (typeof DICAS)[number]
+
+export const CORES = ['blue', 'gray', 'lime', 'purple', 'orange', 'pink'] as const
+export type Cor = (typeof CORES)[number]
 
 interface JanelaDeUso {
   porcento: number
@@ -120,12 +135,23 @@ export interface EstadoDaTela {
   /** Versão nova do app, pronta para instalar. */
   atualizacao?: string | null
   abas?: Abas
+  /** Sem isto, todas desligadas. */
+  ajudas?: Ajudas
+  dicasVistas?: Dica[]
+  cor?: Cor
   iniciaComWindows: boolean
   minutosParaDormir: number
 }
 
 export const configSchema = z
-  .strictObject({ iniciaComWindows: z.boolean(), minutosParaDormir: z.number().int().min(5).max(1440), abas: abasSchema })
+  .strictObject({
+    iniciaComWindows: z.boolean(),
+    minutosParaDormir: z.number().int().min(5).max(1440),
+    abas: abasSchema,
+    ajudas: ajudasSchema,
+    dicasVistas: z.array(z.enum(DICAS)).max(DICAS.length),
+    cor: z.enum(CORES),
+  })
   .partial()
 export type Config = z.infer<typeof configSchema>
 
@@ -155,6 +181,30 @@ export const eventoDeHookSchema = z.object({
 })
 export type EventoDeHook = z.infer<typeof eventoDeHookSchema>
 
+/** Uma conversa do Claude Code achada neste computador, de qualquer programa, que ainda não está no app. */
+export interface ConversaAchada {
+  sessaoId: string
+  /** O título gravado ou, sem ele, o começo do primeiro pedido. */
+  titulo: string
+  semTitulo: boolean
+  pasta: string
+  ultimaAtividade: number
+  /** Aberta em outro programa: não pode vir agora. */
+  aberta: boolean
+}
+
+export interface ConversasAchadas {
+  conversas: ConversaAchada[]
+  /** Ficaram de fora porque a pasta delas não existe mais ou não está gravada. */
+  semPasta: number
+}
+
+export interface SituacaoDoClaude {
+  instalado: boolean
+  /** `null`: não deu para conferir. */
+  conectado: boolean | null
+}
+
 /** O que a janela pode pedir ao processo principal. O preload expõe isto em `window.central`. */
 export interface Central {
   estado(): Promise<EstadoDaTela>
@@ -175,8 +225,14 @@ export interface Central {
   aoReceberSaida(ouvinte: (id: string, dados: string) => void): () => void
   escolherPasta(): Promise<string | null>
   configurar(config: Config): Promise<void>
-  /** Traz os chats do nodeterm que ainda não estão aqui e devolve quantos vieram. */
-  importarDoNodeterm(): Promise<number>
+  listarConversas(): Promise<ConversasAchadas>
+  /** Entram pausadas, sem abrir o Claude. `ficaram`: as que foram abertas em outro programa ou sumiram nesse meio-tempo. */
+  importarConversas(ids: string[]): Promise<{ vieram: number; ficaram: number }>
+  /** Quais arquivos de preparo já existem na pasta de um chat. */
+  conferirPreparo(id: string): Promise<{ regras: boolean; estado: boolean }>
+  conferirClaude(): Promise<SituacaoDoClaude>
+  /** O próprio Claude Code abre o navegador; o app não vê a senha. */
+  entrarNaConta(): Promise<void>
   /** Abre o instalador da versão nova e fecha o app. */
   atualizar?(): Promise<void>
 }
