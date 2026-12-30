@@ -10,4 +10,6 @@ declare global {
   }
 }
 
+// O estado só chega depois do primeiro desenho, e a janela piscaria em azul.
+document.documentElement.dataset.cor = localStorage.getItem('cor') ?? 'blue'
 createRoot(document.getElementById('raiz')!).render(<App central={window.central} />)

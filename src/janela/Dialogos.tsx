@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { CardNaTela, Central, EstadoDaTela } from '../nucleo/contratos'
+import { CORES, type CardNaTela, type Central, type EstadoDaTela, type NovoCard } from '../nucleo/contratos'
+import { BONS_HABITOS } from '../nucleo/habitos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
-import { quantosChats, textoImportados } from './textos'
+import { AJUDAS, COMECOS, EQUIPE, montarPedido, todasAsAjudas, type Comeco } from './ajudas'
+import { Icone } from './Icone'
+import { quantosChats } from './textos'
 
 /** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
 export type Tentar = (pedido: () => Promise<unknown>) => Promise<boolean>
 
-function Dialogo({ titulo, aviso, aoFechar, children }: { titulo: string; aviso: ReactNode; aoFechar: () => void; children: ReactNode }) {
+export function Dialogo({ titulo, passo, aviso, aoFechar, children }: { titulo: string; passo?: string; aviso: ReactNode; aoFechar: () => void; children: ReactNode }) {
   const dialogo = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     dialogo.current!.showModal()
-    // O autoFocus do React age com o diálogo ainda fechado, e o navegador focaria o primeiro campo.
-    dialogo.current!.querySelector<HTMLElement>('[data-foco]')?.focus()
   }, [])
+  // O autoFocus do React age com o diálogo ainda fechado, e o navegador focaria o primeiro campo.
+  useEffect(() => dialogo.current!.querySelector<HTMLElement>('[data-foco]')?.focus(), [passo])
   return (
     <dialog ref={dialogo} aria-label={titulo} onClose={aoFechar}>
       <h2>{titulo}</h2>
@@ -22,7 +25,7 @@ function Dialogo({ titulo, aviso, aoFechar, children }: { titulo: string; aviso:
   )
 }
 
-interface Comum {
+export interface Comum {
   aviso: ReactNode
   tentar: Tentar
   aoFechar: () => void
@@ -42,47 +45,124 @@ interface PropsDoNovoChat extends Comum {
   central: Central
   /** Um projeto só: o chat nasce nele. Vários: a pessoa escolhe. */
   projetos: { nome: string; pasta: string }[]
+  /** Oferece os começos prontos; sem isto, o diálogo pede só o nome. */
+  comecos: boolean
   aoCriar: (id: string, pasta: string) => void
 }
 
-const criarNaPasta = (central: Central, campos: FormData, pasta: string) =>
-  central.criarCard({ nome: String(campos.get('nome')), pasta, modelo: null, modoPermissao: 'auto', sessaoId: null })
+const criarNaPasta = (central: Central, nome: string, pasta: string, pedido?: Pick<NovoCard, 'primeiroPedido' | 'podeCriarChats'>) =>
+  central.criarCard({ nome, pasta, modelo: null, modoPermissao: 'auto', sessaoId: null, ...pedido })
 
-export function NovoChat({ central, projetos, aoCriar, aviso, tentar, aoFechar }: PropsDoNovoChat) {
+export function NovoChat({ central, projetos, comecos, aoCriar, aviso, tentar, aoFechar }: PropsDoNovoChat) {
+  const [passo, setPasso] = useState<'nome' | 'perguntas' | 'pedido'>('nome')
+  const [nome, setNome] = useState('')
+  const [pasta, setPasta] = useState(projetos[0]!.pasta)
+  const [comeco, setComeco] = useState<Comeco | null>(null)
+  const [respostas, setRespostas] = useState<Record<string, string[]>>({})
+  const [podeCriarChats, setPodeCriarChats] = useState(false)
+  // Enquanto as respostas não mudam, vale o que a pessoa escreveu por cima do texto montado.
+  const [pedido, setPedido] = useState({ montado: '', texto: '' })
   const varios = projetos.length > 1
+  const dadas = (comeco && respostas[comeco.nome]) ?? []
 
-  function criar(evento: FormEvent<HTMLFormElement>) {
+  function avancar(evento: FormEvent) {
     evento.preventDefault()
-    const campos = new FormData(evento.currentTarget)
-    const pasta = varios ? String(campos.get('pasta')) : projetos[0]!.pasta
-    void tentar(async () => aoCriar(await criarNaPasta(central, campos, pasta), pasta))
+    if (!comeco) return void tentar(async () => aoCriar(await criarNaPasta(central, nome, pasta), pasta))
+    if (passo === 'nome') return setPasso('perguntas')
+    if (passo === 'perguntas') {
+      const montado = montarPedido(comeco, dadas, podeCriarChats)
+      if (montado !== pedido.montado) setPedido({ montado, texto: montado })
+      return setPasso('pedido')
+    }
+    const comPedido = { primeiroPedido: pedido.texto, ...(comeco === EQUIPE && { podeCriarChats }) }
+    void tentar(async () => aoCriar(await criarNaPasta(central, nome, pasta, comPedido), pasta))
   }
 
+  const titulo = passo === 'pedido' ? 'Check your request' : passo === 'perguntas' ? comeco!.nome : 'New chat'
   return (
-    <Dialogo titulo="New chat" aviso={aviso} aoFechar={aoFechar}>
-      <form onSubmit={criar}>
-        <label>
-          Name
-          <input name="nome" required maxLength={80} placeholder="one or two words" data-foco />
-        </label>
-        {varios && (
-          <label>
-            Project
-            <select name="pasta">
-              {projetos.map(({ nome, pasta }) => (
-                <option key={pasta} value={pasta}>
-                  {nome}
-                </option>
-              ))}
-            </select>
-          </label>
+    <Dialogo titulo={titulo} passo={passo} aviso={aviso} aoFechar={aoFechar}>
+      <form onSubmit={avancar}>
+        {passo === 'nome' && (
+          <>
+            <label>
+              Name
+              <input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} required maxLength={80} placeholder="one or two words" data-foco />
+            </label>
+            {varios && (
+              <label>
+                Project
+                <select name="pasta" value={pasta} onChange={(e) => setPasta(e.target.value)}>
+                  {projetos.map(({ nome, pasta }) => (
+                    <option key={pasta} value={pasta}>
+                      {nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {comecos && (
+              <fieldset className="comecos">
+                <legend>Start with</legend>
+                <div>
+                  {[null, ...COMECOS].map((opcao) => (
+                    <label key={opcao?.nome ?? 'Blank chat'} className="marcar">
+                      <input type="radio" name="comeco" checked={comeco === opcao} onChange={() => setComeco(opcao)} />
+                      <strong>{opcao?.nome ?? 'Blank chat'}</strong>
+                      <span className="fraco">{opcao?.dica ?? 'you write the first message'}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <p className="fraco">{varios ? 'With' : `In ${projetos[0]!.nome}, with`} the default model and automatic mode.</p>
+          </>
         )}
-        <p className="fraco">{varios ? 'With' : `In ${projetos[0]!.nome}, with`} the default model and automatic mode.</p>
+        {passo === 'perguntas' &&
+          comeco!.perguntas.map(({ pergunta }, i) => (
+            <label key={pergunta}>
+              <span>
+                {pergunta}
+                {i > 0 && <span className="fraco"> (optional)</span>}
+              </span>
+              <input
+                value={dadas[i] ?? ''}
+                onChange={(e) => setRespostas({ ...respostas, [comeco!.nome]: comeco!.perguntas.map((_, j) => (j === i ? e.target.value : (dadas[j] ?? ''))) })}
+                required={i === 0}
+                pattern=".*\S.*"
+                maxLength={200}
+                data-foco={i === 0 || undefined}
+              />
+            </label>
+          ))}
+        {passo === 'perguntas' && comeco === EQUIPE && (
+          <div className="permissao">
+            <label className="marcar">
+              <input type="checkbox" checked={podeCriarChats} onChange={(e) => setPodeCriarChats(e.target.checked)} />
+              <strong>Can create, link and close chats</strong>
+            </label>
+            <p className="fraco">Lets this chat open up to 8 others in this project. Each one uses your Claude plan.</p>
+            <p>Off: Claude writes the plan, and you open the chats yourself.</p>
+          </div>
+        )}
+        {passo === 'pedido' && (
+          <>
+            <p className="fraco">This is what Claude will receive. Change anything you like.</p>
+            <label>
+              Request
+              <textarea value={pedido.texto} onChange={(e) => setPedido({ ...pedido, texto: e.target.value })} required maxLength={4000} data-foco />
+            </label>
+          </>
+        )}
         <div className="botoes">
+          {passo !== 'nome' && (
+            <button type="button" className="voltar" onClick={() => setPasso(passo === 'pedido' ? 'perguntas' : 'nome')}>
+              Back
+            </button>
+          )}
           <button type="button" onClick={aoFechar}>
             Cancel
           </button>
-          <button className="principal">Create</button>
+          <button className="principal">{passo === 'pedido' ? 'Create and send' : comeco ? 'Next' : 'Create'}</button>
         </div>
       </form>
     </Dialogo>
@@ -94,8 +174,8 @@ export function NovoProjeto({ central, pastaInicial, aoCriar, aviso, tentar, aoF
 
   function criar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    const campos = new FormData(evento.currentTarget)
-    void tentar(async () => aoCriar(await criarNaPasta(central, campos, pasta), pasta))
+    const nome = String(new FormData(evento.currentTarget).get('nome'))
+    void tentar(async () => aoCriar(await criarNaPasta(central, nome, pasta), pasta))
   }
 
   return (
@@ -307,39 +387,112 @@ export function Ligar({ card, outros, central, aviso, tentar, aoFechar }: Comum 
   )
 }
 
-export function Configuracoes({ estado, central, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central }) {
-  const [importados, setImportados] = useState('')
+export function Configuracoes({ estado, central, aoImportar, aviso, tentar, aoFechar }: Comum & { estado: EstadoDaTela; central: Central; aoImportar: () => void }) {
+  const ajudas = estado.ajudas ?? todasAsAjudas(false)
+  const [lendo, setLendo] = useState(false)
+  const algumaLigada = Object.values(ajudas).includes(true)
   return (
-    <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
-      <label className="marcar">
-        <input type="checkbox" checked={estado.iniciaComWindows} onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))} />
-        Start with Windows
-      </label>
-      <form
-        onSubmit={(evento) => {
-          evento.preventDefault()
-          const minutosParaDormir = Number(new FormData(evento.currentTarget).get('minutos'))
-          void tentar(() => central.configurar({ minutosParaDormir }))
-        }}
-      >
-        <label>
-          Idle minutes before sleep
-          <span className="linha">
-            <input name="minutos" type="number" min={5} max={1440} required defaultValue={estado.minutosParaDormir} />
-            <button>Save</button>
-          </span>
+    <>
+      <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
+        <label className="marcar">
+          <input type="checkbox" checked={estado.iniciaComWindows} onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))} />
+          Start with Windows
         </label>
-      </form>
-      <h3>Bring chats from nodeterm</h3>
-      <p>The same chat can’t be open in both: close it in nodeterm before using it here.</p>
-      <div className="linha">
-        <button type="button" onClick={() => tentar(async () => setImportados(textoImportados(await central.importarDoNodeterm())))}>
-          Import from nodeterm
+        <form
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            const minutosParaDormir = Number(new FormData(evento.currentTarget).get('minutos'))
+            void tentar(() => central.configurar({ minutosParaDormir }))
+          }}
+        >
+          <label>
+            Idle minutes before sleep
+            <span className="linha">
+              <input name="minutos" type="number" min={5} max={1440} required defaultValue={estado.minutosParaDormir} />
+              <button>Save</button>
+            </span>
+          </label>
+        </form>
+        <fieldset>
+          <legend>Appearance</legend>
+          <div className="cores">
+            {CORES.map((cor) => (
+              <label key={cor}>
+                <input type="radio" name="cor" checked={cor === (estado.cor ?? 'blue')} onChange={() => tentar(() => central.configurar({ cor }))} />
+                <span className="amostra" data-cor={cor}>
+                  <span>{cor === (estado.cor ?? 'blue') && <Icone desenho="feito" />}</span>
+                </span>
+                {cor[0]!.toUpperCase() + cor.slice(1)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="titulo-com-botao">
+          <h3>Guidance</h3>
+          <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ ajudas: todasAsAjudas(!algumaLigada) }))}>
+            {algumaLigada ? 'Turn all off' : 'Turn all on'}
+          </button>
+        </div>
+        <ul className="ajudas">
+          {AJUDAS.map(({ id, nome, semEla }) => (
+            <li key={id}>
+              <label className="marcar">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={nome}
+                  aria-describedby={`ajuda-${id}`}
+                  checked={ajudas[id]}
+                  onChange={(e) => tentar(() => central.configurar({ ajudas: { ...ajudas, [id]: e.target.checked } }))}
+                />
+                <span>
+                  <strong>{nome}</strong>
+                  <span id={`ajuda-${id}`}>{semEla}</span>
+                </span>
+              </label>
+              {id === 'habitos' && (
+                <button type="button" className="pequeno" onClick={() => setLendo(true)}>
+                  See text
+                </button>
+              )}
+              {id === 'dicas' && ajudas.dicas && (
+                <button type="button" className="pequeno" onClick={() => tentar(() => central.configurar({ dicasVistas: [] }))}>
+                  Show tips again
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <h3>Bring chats you already have</h3>
+        <p>From Claude Code in the terminal, in an editor or in nodeterm.</p>
+        <button type="button" className="sozinho" onClick={aoImportar}>
+          Import chats...
         </button>
-        <p role="status">{importados}</p>
-      </div>
+        <div className="botoes">
+          <button type="button" onClick={aoFechar}>
+            Close
+          </button>
+        </div>
+      </Dialogo>
+      {/* Ao lado, e não dentro: o React levaria o fechar deste também a Settings. */}
+      {lendo && <Habitos aoFechar={() => setLendo(false)} />}
+    </>
+  )
+}
+
+function Habitos({ aoFechar }: { aoFechar: () => void }) {
+  return (
+    <Dialogo titulo="Good habits" aviso={null} aoFechar={aoFechar}>
+      <p className="fraco">Sent to every chat you open while Good habits is on:</p>
+      <ul className="habitos">
+        {BONS_HABITOS.map((frase) => (
+          <li key={frase}>{frase}</li>
+        ))}
+      </ul>
+      <p>They guide Claude, but don’t block anything. What Claude can do without asking is set by the permission mode, in the chat’s More menu.</p>
       <div className="botoes">
-        <button type="button" onClick={aoFechar}>
+        {/* Pelo próprio diálogo, que devolve o foco ao botão que o abriu. */}
+        <button type="button" onClick={(e) => e.currentTarget.closest('dialog')!.close()}>
           Close
         </button>
       </div>

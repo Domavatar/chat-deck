@@ -107,11 +107,6 @@ export function textoEsperando(quantas: number): string {
   return quantas === 1 ? '1 message waiting' : `${quantas} messages waiting`
 }
 
-export function textoImportados(quantos: number): string {
-  if (quantos === 0) return 'No new chats to import.'
-  return `${quantosChats(quantos)} imported.`
-}
-
 /** O Electron embrulha o erro do principal em "Error invoking remote method 'x': Error: ...". */
 export function textoDoErro(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro)
