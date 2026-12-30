@@ -1,42 +1,59 @@
 # Central de chats
 
-App para Windows que reúne os chats do [Claude Code](https://code.claude.com/docs) em três colunas: projetos, chats e terminal. Os chats se ligam entre si e trocam mensagens. A interface é em inglês. Se o app fechar ou o computador cair, os chats voltam sozinhos, com a conversa e as ligações.
+A Windows app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
 
-![Um projeto, com os chats à esquerda e um terminal aberto](docs/imagens/tela.png)
+![A project with its chats on the left and an open terminal](docs/imagens/tela.png)
 
-## Sumário
+## Contents
 
-- [Recursos](#recursos)
-- [Requisitos](#requisitos)
-- [Instalação](#instalação)
-- [Como usar](#como-usar)
-- [Desenvolvimento](#desenvolvimento)
-- [Arquitetura](#arquitetura)
-- [Dados e segurança](#dados-e-segurança)
-- [Limitações](#limitações)
-- [Contribuição](#contribuição)
-- [Licença](#licença)
+- [Features](#features)
+- [Languages and technologies](#languages-and-technologies)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Development](#development)
+- [Architecture](#architecture)
+- [Data and security](#data-and-security)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Recursos
+## Features
 
-- **Chats por projeto.** Cada pasta vira um projeto, que pode ser renomeado, fechado e arrastado para outra posição. **All** mostra os chats de todos os projetos abertos, com quem precisa de você no topo.
-- **Antigos à parte.** Chat que dorme ou está pausado vai para **Old chats**, e projeto fechado, para **Old projects**. De lá eles reabrem ou são apagados.
-- **Chats ligados.** Um chat lê o andamento do outro e manda pedidos. A mensagem espera se o destino estiver ocupado ou dormindo.
-- **Equipe de chats.** Com a sua permissão, dada card a card, um chat abre, liga e fecha outros na mesma pasta.
-- **Recuperação.** Cards, ligações e mensagens ficam gravados. Ao abrir, o app retoma de onde pararam as conversas que estavam abertas; quem dormia continua dormindo.
-- **Economia de memória.** Chat parado dorme depois de 30 minutos e acorda com um clique ou uma mensagem. O tempo é configurável.
-- **Sinais na tela.** Dá para ver quem trabalha, quem terminou, quem precisa de você e quanto do plano do Claude já foi usado.
-- **Até quatro terminais lado a lado.**
+- **Chats by project.** Each folder becomes a project that you can rename, close and drag to another position. **All** shows the chats of every open project, with the ones that need you at the top.
+- **Old ones set aside.** A chat that is asleep or paused moves to **Old chats**, and a closed project to **Old projects**. From there you can reopen or delete them.
+- **Linked chats.** A chat can read another one's progress and send it requests. The message waits if the other chat is busy or asleep.
+- **Teams of chats.** With your permission, given chat by chat, a chat can create, link and close others in the same folder.
+- **Recovery.** Chats, links and messages are saved. When it opens, the app resumes the conversations that were open where they stopped; the ones that were asleep stay asleep.
+- **Memory savings.** An idle chat goes to sleep after 30 minutes and wakes up with a click or a message. The time is configurable.
+- **Status at a glance.** You can see who is working, who has finished, who needs you and how much of your Claude plan is used.
+- **Up to four terminals side by side.**
 
-## Requisitos
+## Languages and technologies
 
-- Windows 10 ou 11, 64 bits.
-- [Claude Code](https://code.claude.com/docs/en/setup) instalado pelo instalador para Windows, com a sua conta conectada.
-- Para gerar o instalador ou desenvolver: [Node.js](https://nodejs.org) 24 ou mais novo e [Git](https://git-scm.com).
+The app is written in **TypeScript**, with **CSS** for the interface, **SQL** for the database and a few **JavaScript** support scripts.
 
-## Instalação
+| Part | Technology |
+| :-- | :-- |
+| Desktop app | Electron |
+| Interface | React and xterm.js |
+| Terminals | node-pty |
+| Database | SQLite (`node:sqlite`) |
+| Validation | Zod |
+| Build | Vite, electron-vite and electron-builder |
+| Tests | Vitest, Testing Library and Playwright |
 
-Ainda não há instalador publicado para baixar. Gere o seu:
+The interface and this README are in English. The code, its comments and the other documents are in Brazilian Portuguese.
+
+## Requirements
+
+- Windows 10 or 11, 64-bit.
+- [Claude Code](https://code.claude.com/docs/en/setup), installed with the Windows installer and signed in to your account.
+- To build the installer or develop: [Node.js](https://nodejs.org) 24 or later and [Git](https://git-scm.com).
+
+## Installation
+
+There is no published installer to download yet. Build your own:
 
 ```powershell
 git clone https://github.com/Domavatar/central-de-chats.git
@@ -45,31 +62,31 @@ npm ci
 npm run instalador
 ```
 
-Depois, execute `dist\Central de chats Setup <versão>.exe`. O instalador não é assinado, e o Windows pode pedir confirmação.
+Then run `dist\Central de chats Setup <version>.exe`. The installer is not signed, so Windows may ask you to confirm.
 
-### Atualização
+### Updating
 
-Suba a versão no `package.json` e rode `npm run instalador` de novo. O app instalado na mesma máquina percebe a versão nova em até 30 segundos e mostra o botão de atualizar. A atualização fecha o app e interrompe respostas em curso; os chats voltam em seguida.
+Raise the version in `package.json` and run `npm run instalador` again. The app installed on the same machine notices the new version within 30 seconds and shows the update button. Updating closes the app and interrupts responses in progress; the chats come back right after.
 
-## Como usar
+## Usage
 
-| Para | Faça |
+| To | Do this |
 | :-- | :-- |
-| Criar um chat | **New chat**, ou **New project** para começar por uma pasta nova |
-| Abrir o terminal | Clique no chat; com Ctrl, abre ao lado dos que já estão na tela |
-| Ligar dois chats | Arraste um chat sobre o outro, ou use **Link to...** |
-| Conversar entre chats | Peça no terminal, por exemplo: "pergunte ao Backend se a rota está pronta" |
-| Deixar um chat abrir outros | **More**, **Can create, link and close chats** |
-| Mudar a ordem dos projetos | Arraste o projeto, ou use Ctrl+Shift+seta com ele em foco |
-| Encolher os projetos para siglas | Ctrl+B fora do terminal, ou o botão no alto da coluna |
-| Voltar do terminal para a lista | F6 |
-| Apagar um chat | **More**, **Delete**. Marque a opção se quiser apagar também a conversa |
-| Apagar um projeto | **...** ao lado do nome, **Delete project**. A pasta do projeto não é alterada |
-| Apagar vários antigos | **Clean up...**, em **Old chats** ou **Old projects** |
+| Create a chat | **New chat**, or **New project** to start from a new folder |
+| Open the terminal | Click the chat; Ctrl+click opens it beside the ones already on screen |
+| Link two chats | Drag one chat onto the other, or use **Link to...** |
+| Have chats talk to each other | Ask in the terminal, for example: "ask Backend if the route is ready" |
+| Let a chat open others | **More**, **Can create, link and close chats** |
+| Reorder projects | Drag the project, or press Ctrl+Shift+arrow while it is focused |
+| Shrink project names to initials | Ctrl+B outside the terminal, or the button at the top of the column |
+| Go from the terminal back to the list | F6 |
+| Delete a chat | **More**, **Delete**. Tick the option to delete the conversation too |
+| Delete a project | **...** next to its name, **Delete project**. The project folder is not changed |
+| Delete several old ones | **Clean up...**, in **Old chats** or **Old projects** |
 
-Fechar a janela mantém os chats rodando na bandeja do Windows. Para encerrar tudo, use **Quit and close chats** no ícone da bandeja.
+Closing the window keeps the chats running in the Windows tray. To shut everything down, use **Quit and close chats** on the tray icon.
 
-## Desenvolvimento
+## Development
 
 ```powershell
 npm ci
@@ -77,82 +94,80 @@ npx install-electron
 npm run dev
 ```
 
-Sem a variável `CENTRAL_TESTE`, o app em desenvolvimento usa os mesmos dados do instalado. Para separar os dois:
+Without the `CENTRAL_TESTE` variable, the development app uses the same data as the installed one. To keep them apart:
 
 ```powershell
 $env:CENTRAL_TESTE = "$env:TEMP\central-dev"
 npm run dev
 ```
 
-| Comando | O que faz |
+| Command | What it does |
 | :-- | :-- |
-| `npm run dev` | Abre o app em modo de desenvolvimento |
-| `npm run check` | Lint, tipos e testes de unidade |
-| `npm run e2e` | Compila e testa o app de ponta a ponta, com um Claude simulado. Abre janelas na tela |
-| `npm run instalador` | Gera o instalador e o entrega ao app desta máquina |
+| `npm run dev` | Opens the app in development mode |
+| `npm run check` | Lint, types and unit tests |
+| `npm run e2e` | Builds the app and tests it end to end with a simulated Claude. Opens windows on screen |
+| `npm run instalador` | Builds the installer and hands it to the app on this machine |
 
-### Estrutura
+### Structure
 
 ```
 src/
-  nucleo/      contratos e regras puras, sem Node nem Electron
-  dados/       SQLite e migrações
-  claude/      terminais, hooks e ferramentas MCP
-  principal/   processo principal do Electron e orquestração
-  preload/     ponte entre a janela e o processo principal
-  janela/      interface em React
-e2e/           testes de ponta a ponta
-docs/planos/   decisões de arquitetura e medidas
+  nucleo/      contracts and pure rules, with no Node or Electron
+  dados/       SQLite and migrations
+  claude/      terminals, hooks and MCP tools
+  principal/   Electron main process and orchestration
+  preload/     bridge between the window and the main process
+  janela/      React interface
+e2e/           end-to-end tests
+docs/planos/   architecture decisions and measurements
 ```
 
-## Arquitetura
+## Architecture
 
-O processo principal é dono de tudo: banco, terminais e entrega de mensagens. A janela pode ser fechada e recriada sem afetar os chats.
+The main process owns everything: database, terminals and message delivery. The window can be closed and recreated without affecting the chats.
 
 ```mermaid
 flowchart LR
-  J[Janela: React e xterm.js] <-->|IPC validado| P[Processo principal]
+  J[Window: React and xterm.js] <-->|validated IPC| P[Main process]
   P <--> B[(SQLite)]
   P <-->|node-pty| C1[Claude Code: chat A]
   P <-->|node-pty| C2[Claude Code: chat B]
-  C1 <-->|hooks e MCP em 127.0.0.1| P
-  C2 <-->|hooks e MCP em 127.0.0.1| P
+  C1 <-->|hooks and MCP on 127.0.0.1| P
+  C2 <-->|hooks and MCP on 127.0.0.1| P
 ```
 
-- Os processos do Claude encerram junto com o app. Toda abertura é uma recuperação, a partir do SQLite e do `claude --resume`.
-- As ligações apontam para o card, e não para a sessão do Claude. Por isso continuam valendo depois de um `/clear`.
-- A mensagem é gravada antes de ser entregue, e só conta como entregue quando o Claude confirma.
+- The Claude processes end together with the app. Every start is a recovery, from SQLite and `claude --resume`.
+- Links point to the chat's card in the app, not to the Claude session, so they survive a `/clear`.
+- A message is saved before it is delivered, and only counts as delivered once Claude confirms it.
 
-Os motivos de cada escolha estão em [`docs/planos/app-de-chats.md`](docs/planos/app-de-chats.md), e as medidas de desempenho em [`docs/planos/desempenho.md`](docs/planos/desempenho.md).
+The reasons behind each choice are in [`docs/planos/app-de-chats.md`](docs/planos/app-de-chats.md), and the performance measurements in [`docs/planos/desempenho.md`](docs/planos/desempenho.md), both in Portuguese.
 
-**Tecnologias:** Electron, TypeScript, React, Vite, xterm.js, node-pty, SQLite (`node:sqlite`), Zod, Vitest e Playwright.
+## Data and security
 
-## Dados e segurança
+- The app's data is stored in `%APPDATA%\central-de-chats`. Conversations stay in Claude Code's own files.
+- The app has no telemetry and makes no network calls of its own. Claude Code is what reaches the internet.
+- The channel between the chats and the app only listens on `127.0.0.1`, with one token per chat, renewed every time the app opens.
+- The window runs isolated from Node, and every request it makes is validated against a schema.
+- The app does not answer permission requests for you. New chats start in Claude's auto mode, which acts without asking in most cases; you can change the mode of each chat.
+- A message from another chat is identified as such, with a notice that it does not count as your authorization.
 
-- Os dados do app ficam em `%APPDATA%\central-de-chats`. As conversas continuam nos arquivos do próprio Claude Code.
-- O app não tem telemetria nem chamada de rede própria. Quem acessa a internet é o Claude Code.
-- O canal entre os chats e o app só atende em `127.0.0.1`, com um token por card, renovado a cada abertura.
-- A janela roda isolada do Node, e todo pedido dela é validado por schema.
-- O app não responde pedidos de permissão por você. Chats novos nascem no modo automático do Claude, que age sem perguntar na maioria dos casos; o modo pode ser trocado em cada card.
-- Uma mensagem de outro chat chega identificada como tal, com o aviso de que não vale como autorização sua.
+## Limitations
 
-## Limitações
+- Windows only.
+- Chat status and the usage meter read Claude Code formats that are undocumented and may change in a new version.
+- Uninstalling the app does not delete `%APPDATA%\central-de-chats`.
 
-- Só funciona no Windows.
-- O estado dos chats e o medidor de uso leem formatos do Claude Code que não são documentados e podem mudar em uma versão nova.
-- Desinstalar o app não apaga `%APPDATA%\central-de-chats`.
+## Contributing
 
-## Contribuição
+This is a personal project. To propose a change:
 
-Projeto pessoal. Para propor uma mudança:
+1. Create a branch from `main`, such as `feat/short-name` or `fix/short-name`.
+2. Write code and documents in Portuguese, and the text shown in the app and this README in English. Commits use the type in English and the message in Portuguese: `feat: a fila de mensagens`.
+3. Cover the new behavior with a test and run `npm run check`.
+4. Open a pull request saying what changed, why and how it was verified.
 
-1. Crie uma branch a partir da `main`, como `feat/nome-curto` ou `fix/nome-curto`.
-2. Escreva código e textos em português, e commits com o tipo em inglês: `feat: a fila de mensagens`.
-3. Cubra o comportamento novo com teste e rode `npm run check`.
-4. Abra um pull request contando o que mudou, por quê e como foi verificado.
+The code rules are in [`CLAUDE.md`](CLAUDE.md), in Portuguese.
 
-As regras do código estão em [`CLAUDE.md`](CLAUDE.md).
+## License
 
-## Licença
-
-Nenhuma licença foi definida. Sem ela, todos os direitos são reservados ao autor.
+No license has been set. Without one, all rights are reserved by the author.
