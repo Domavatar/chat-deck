@@ -43,10 +43,10 @@ README em inglês, com as linguagens e a foto nova da tela, no PR da branch `doc
 
 Versão 0.7.0 na `main` (PR 13) desde 30/12/2026:
 - O app passa a se chamar Chat Deck. `appId`, `name` do pacote, pasta dos dados e da instalação seguem com o nome antigo. Provado com dois instaladores falsos: atualiza por cima, sem duplicar registro nem atalhos. O repositório virou `Domavatar/chat-deck` em 30/12/2026; o endereço antigo redireciona. O atalho fixado na barra de tarefas pode sumir.
-- Testes: 224 rápidos e 24 completos passando em 30/12/2026. Instalador entregue ao app; em 30/12/2026 a máquina ainda rodava a 0.6.1. Depois de instalar: banco na versão 5, com 33 cards e 18 ligações.
+- Testes: 224 rápidos e 24 completos passando em 30/12/2026. Instalada no mesmo dia: banco íntegro na versão 5, com 33 cards e 18 ligações, e ajudas desligadas.
 - Cinco ajudas para iniciantes com chaves em Settings, "Import chats" lendo `~/.claude/projects` no lugar do nodeterm, e seis paletas de cor. Plano em `docs/planos/ajudas-e-cores.md`. Desligadas para quem já usa.
 - Sem prova: o botão "Sign in" com o Claude real (mexeria na conta em uso) e os bons hábitos num Claude Code antigo, que pode recusar `--system-prompt-snapshot`.
-- Depois: 0.8 no Linux, 0.9 no Mac, 1.0 nos três, um instalador por sistema e atualização pela internet. Falta a pessoa confirmar que "iOS" era Mac e se há um Mac para testar.
+- Depois: 0.8 no Linux, 0.9 no Mac, 1.0 nos três, um instalador por sistema e atualização pela internet. "iOS" era Mac, confirmado em 30/12/2026.
 
 Medir de novo com 20 ou mais chats abertos e vários trabalhando: o principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
 
