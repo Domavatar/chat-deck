@@ -20,7 +20,7 @@ Não há Mac aqui. A prova roda num Mac do GitHub Actions e vem antes do resto, 
 
 ### Resultado, em 30/12/2026
 
-macOS 15.8 em Apple Silicon, app empacotado e Claude de mentira (`e2e/prova-mac.mjs`, fluxo `prova-mac.yml`, que roda a cada envio para `prova/mac`):
+macOS 15.8 em Apple Silicon, app empacotado e Claude de mentira (`e2e/prova-mac.mjs`, hoje no fluxo `instaladores.yml`, que roda a cada envio para `prova/<nome>`):
 
 1. Passou. O `spawn-helper` do node-pty vem sem permissão de execução: a montagem precisa do `chmod +x`.
 2. Passou, com o curl 8.7.1 do sistema. A versão mínima do macOS ainda não foi medida.

@@ -4,6 +4,9 @@ productName: Chat Deck
 directories: { output: dist }
 files: [out, recursos/icone.png, package.json]
 asarUnpack: ['node_modules/node-pty/**']
+extraResources:
+  - LICENSE
+  - { from: out/renderer/licencas.md, to: licencas-de-terceiros.md }
 # O node-pty já traz o binário pronto para Windows x64.
 npmRebuild: false
 win: { target: nsis, icon: recursos/icone.png }

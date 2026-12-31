@@ -1,0 +1,65 @@
+name: Instaladores
+# Uma tag de versão monta os dois instaladores e deixa a página de download em rascunho: quem publica é a pessoa.
+on: { push: { tags: ['v*'], branches: ['prova/**'] } }
+permissions: { contents: read }
+concurrency: { group: 'instaladores-${{ github.ref }}', cancel-in-progress: true }
+env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+jobs:
+  # Nomes diferentes dos da Verificação, que a regra da main exige.
+  instalador-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npx electron-builder --win --x64 --publish never
+      - name: Avisos de licença
+        shell: bash
+        run: cd dist/win-unpacked && ls LICENSE.electron.txt LICENSES.chromium.html resources/LICENSE resources/licencas-de-terceiros.md
+      - name: Ponta a ponta
+        timeout-minutes: 12
+        run: npx install-electron && npx playwright test
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/*.exe, retention-days: 1, compression-level: 0, if-no-files-found: error }
+  instalador-mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run instalador:mac
+      - name: Assinatura e avisos de licença
+        run: |
+          codesign --verify --deep --strict --verbose=2 "dist/mac-arm64/Chat Deck.app"
+          ls "dist/mac-arm64/Chat Deck.app/Contents/Resources/LICENSE" "dist/mac-arm64/Chat Deck.app/Contents/Resources/licencas-de-terceiros.md"
+      - name: App empacotado
+        timeout-minutes: 3
+        run: node e2e/prova-mac.mjs
+      - run: npm run check
+      - name: Ponta a ponta
+        timeout-minutes: 8
+        run: npx install-electron && npx playwright test
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*.dmg, retention-days: 1, compression-level: 0, if-no-files-found: error }
+  rascunho:
+    if: github.ref_type == 'tag'
+    needs: [instalador-windows, instalador-mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
+        run: |
+          [ "$TAG" = "v$(node -p "require('./package.json').version")" ]
+          gh release create "$TAG" dist/*.exe dist/*.dmg --draft --verify-tag --title "Chat Deck ${TAG#v}" --notes-file docs/versao.md
