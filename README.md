@@ -71,11 +71,20 @@ The interface and this README are in English. The code, its comments and the oth
 
 - Windows 10 or 11, 64-bit, or a Mac with an Apple chip.
 - [Claude Code](https://code.claude.com/docs/en/setup), installed with its native installer and signed in to your account.
-- To build the installer or develop: [Node.js](https://nodejs.org) 24 or later and [Git](https://git-scm.com).
+- Only to build the installer or develop: [Node.js](https://nodejs.org) 24 or later and [Git](https://git-scm.com).
 
 ## Installation
 
-There is no published installer to download yet. Build your own:
+Download the installer from the [latest release](https://github.com/Domavatar/chat-deck/releases/latest). It is not signed with a paid certificate, so the system asks you to confirm the first opening.
+
+- **Windows:** run the `.exe`. In the SmartScreen notice, choose **More info**, **Run anyway**.
+- **Mac:** open the `.dmg` and drag the app to **Applications**. macOS blocks the first opening: go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
+
+### Updating
+
+Quit the app with **Quit and close chats**, download the new version and install it over the old one. The chats come back when it opens.
+
+### Building your own
 
 ```powershell
 git clone https://github.com/Domavatar/chat-deck.git
@@ -84,15 +93,7 @@ npm ci
 npm run instalador
 ```
 
-Then run `dist\Chat Deck Setup <version>.exe`. The installer is not signed, so Windows may ask you to confirm.
-
-On a Mac, run `npm run instalador:mac` instead, open `dist/Chat Deck-<version>-arm64.dmg` and drag the app to **Applications**. The app is not signed with an Apple account, so macOS blocks the first opening: go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
-
-### Updating
-
-Raise the version in `package.json` and run `npm run instalador` again. The app installed on the same machine notices the new version within 30 seconds and shows the update button. Updating closes the app and interrupts responses in progress; the chats come back right after.
-
-On a Mac, build the new version, quit the app and replace it in **Applications**.
+The installer goes to `dist`. If the app is already installed on the same Windows machine and the version in `package.json` went up, it also shows an update button within 30 seconds. On a Mac, use `npm run instalador:mac`.
 
 ## Usage
 
