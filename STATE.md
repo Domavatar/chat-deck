@@ -51,6 +51,8 @@ Versão 0.7.0 na `main` (PR 13) desde 30/12/2026:
 Repositório público desde 31/12/2026, com licença PolyForm Noncommercial: ninguém pode ganhar dinheiro com o app, e ele não pode ser chamado de open source. O anterior está em `Domavatar/chat-deck-arquivo`, privado e só para leitura, com os PRs 1 a 15. A `main` só recebe por PR, em squash, com a Verificação passando no Windows e no Mac. Ligados: secret scanning, CodeQL, alertas do Dependabot, aviso privado de falhas e aprovação das Actions de fora.
 Lançar: subir a versão no `package.json`, escrever `docs/versao.md` em inglês, juntar na `main` e enviar a tag `v<versão>`. O fluxo Instaladores testa e monta os dois instaladores e cria a página em rascunho; a pessoa publica. Um envio para `prova/<nome>` faz o mesmo sem a página. O `overrides` do `package.json` troca `tar`, `minimatch` e `semver` por versões sem alerta: sai quando o electron-builder atualizar os dele.
 
+Versão 0.8.1 na `main` (PR 2) e com a tag enviada em 31/12/2026: só empacotamento e página de download. Falta a pessoa publicar o rascunho.
+
 Medir de novo com 20 ou mais chats abertos e vários trabalhando: o principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
 
 Aberto com a pessoa: se o chat parado 30 minutos deve mesmo descer sozinho para Old chats. Pedidos de aprovação ficam no chat gerente; mudança de desenho passa pelo chat do canvas.
