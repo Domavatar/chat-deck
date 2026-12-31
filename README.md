@@ -123,6 +123,8 @@ npx install-electron
 npm run dev
 ```
 
+On a Mac, run `npm run prepara:mac` after `npm ci`. Without it, the terminals do not open.
+
 Without the `CENTRAL_TESTE` variable, the development app uses the same data as the installed one. To keep them apart:
 
 ```powershell

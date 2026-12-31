@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - if: runner.os == 'macOS'
+        run: npm run prepara:mac
       - run: npm run check
       - run: npm run build
   mac:
