@@ -110,7 +110,7 @@ async function responde(texto) {
 process.stdin.setRawMode?.(true)
 process.stdin.setEncoding('utf8')
 let linha = ''
-const lento = existsSync(join(process.env.CENTRAL_TESTE, 'inicio-lento')) ? 25_000 : 0
+const lento = existsSync(join(process.env.CENTRAL_TESTE, 'inicio-lento')) ? 35_000 : 0
 const primeiro = args.length > 2 && !args.at(-1).startsWith('-') ? args.at(-1) : ''
 let fila = new Promise((r) => setTimeout(r, lento))
   .then(() => hook('SessionStart', { source: tem('--resume') ? 'resume' : 'startup' }))
