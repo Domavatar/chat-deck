@@ -2,7 +2,7 @@
 _Atualizado em: 30/12/2026_
 
 ## Objetivo atual
-App próprio para Windows, com cards de chats ligados entre si, no lugar do nodeterm.
+App próprio para Windows e Mac, com cards de chats ligados entre si, no lugar do nodeterm.
 
 ## Feito
 - Leitura do nodeterm 0.5.3, medição de memória e provas com Claude real. Resultados no plano.
@@ -41,12 +41,12 @@ Olhar com a pessoa: a bandeja, a notificação do Windows e o seletor de pasta n
 
 README em inglês, com as linguagens e a foto nova da tela, no PR da branch `docs/readme-ingles`.
 
-Versão 0.7.0, em `feat/chat-deck` (a partir de `docs/readme-ingles`, PR 12):
-- O app passa a se chamar Chat Deck. `appId`, `name` do pacote, pasta dos dados e da instalação seguem com o nome antigo. Provado com dois instaladores falsos: atualiza por cima, sem duplicar registro nem atalhos. O repositório segue `central-de-chats`: renomear depende da pessoa, e o README usa o endereço atual. O atalho fixado na barra de tarefas pode sumir.
-- Testes: 224 rápidos e 24 completos passando em 30/12/2026. Falta a pessoa instalar e juntar o PR.
+Versão 0.7.0 na `main` (PR 13) desde 30/12/2026:
+- O app passa a se chamar Chat Deck. `appId`, `name` do pacote, pasta dos dados e da instalação seguem com o nome antigo. Provado com dois instaladores falsos: atualiza por cima, sem duplicar registro nem atalhos. O repositório virou `Domavatar/chat-deck` em 30/12/2026; o endereço antigo redireciona. O atalho fixado na barra de tarefas pode sumir.
+- Testes: 224 rápidos e 24 completos passando em 30/12/2026. Instalada no mesmo dia: banco íntegro na versão 5, com 33 cards e 18 ligações, e ajudas desligadas.
 - Cinco ajudas para iniciantes com chaves em Settings, "Import chats" lendo `~/.claude/projects` no lugar do nodeterm, e seis paletas de cor. Plano em `docs/planos/ajudas-e-cores.md`. Desligadas para quem já usa.
 - Sem prova: o botão "Sign in" com o Claude real (mexeria na conta em uso) e os bons hábitos num Claude Code antigo, que pode recusar `--system-prompt-snapshot`.
-- Depois: 0.8 no Linux, 0.9 no Mac, 1.0 nos três, um instalador por sistema e atualização pela internet. Falta a pessoa confirmar que "iOS" era Mac e se há um Mac para testar.
+- Depois: 0.8 no Mac (pronta em `feat/mac`, com tudo passando num Mac do GitHub; E2E 24 de 24 no Windows; lançada em 30/12/2026 por PR da `feat/mac`; falta o Mac de uso diário: `docs/planos/mac.md`), 0.9 no Linux, 1.0 nos três, um instalador por sistema e atualização pela internet. "iOS" era Mac, confirmado em 30/12/2026.
 
 Medir de novo com 20 ou mais chats abertos e vários trabalhando: o principal chegou a gastar de 18% a 55% de um núcleo em 29/12/2026, e não está provado que a animação explique tudo.
 

@@ -63,6 +63,8 @@ export interface OpcoesDaCentral {
   /** Argumentos antes dos do Claude; só o E2E usa, para rodar um Claude de mentira. */
   prefixo?: string[]
   ambiente: NodeJS.ProcessEnv
+  /** O `ambiente` ainda está sendo completado: nenhum Claude abre antes. */
+  ambientePronto?: Promise<void>
   pastaDeArquivos: string
   pastaDoClaude: string
   aoMudar(estado: EstadoDaTela): void
@@ -104,6 +106,8 @@ export class CentralDeChats {
         fechar: (id, alvo) => this.fecharPara(id, alvo),
       },
     })
+    // O sistema pode desligar enquanto o canal abre, e o banco já fechou.
+    if (this.fechando) return
     banco.recuperar()
     void this.lerFrases()
     this.relogio = setInterval(() => this.passada(), 5_000)
@@ -152,19 +156,25 @@ export class CentralDeChats {
   }
 
   private async fecharTudo(): Promise<void> {
+    this.calar()
+    await Promise.all([...this.vivos.values()].map((vivo) => vivo.terminal?.encerrar()))
+    await this.canal.fechar()
+  }
+
+  /** Sem esperar os Claudes: quem chama pode fechar o banco em seguida. */
+  largar(): void {
+    this.calar()
+    void this.canal?.fechar()
+  }
+
+  /** O banco fecha logo depois: nada que chegue atrasado pode mais escrever nele. */
+  private calar(): void {
     this.fechando = true
     if (this.relogio) clearInterval(this.relogio)
     if (this.vigia) clearInterval(this.vigia)
     this.leituraDoUso?.abort()
     this.entrada?.abort()
-    await Promise.all(
-      [...this.vivos.values()].map((vivo) => {
-        // O banco fecha logo depois: um aviso de saída atrasado não pode mais escrever nele.
-        vivo.parar?.()
-        return vivo.terminal?.encerrar()
-      }),
-    )
-    await this.canal.fechar()
+    for (const vivo of this.vivos.values()) vivo.parar?.()
   }
 
   estado(): EstadoDaTela {
@@ -194,7 +204,7 @@ export class CentralDeChats {
     if (this.fechando || this.leituraDoUso || Date.now() - (this.uso?.lidoEm ?? 0) < USO_VALE_MS) return
     this.leituraDoUso = new AbortController()
     try {
-      this.uso = await lerUso({ ...this.programa(), sinal: this.leituraDoUso.signal })
+      this.uso = await lerUso({ ...(await this.programa()), sinal: this.leituraDoUso.signal })
       this.mudou()
     } catch {
       // Sem rede ou com a máquina cheia, vale a leitura anterior; a tela diz de quando ela é.
@@ -368,7 +378,7 @@ export class CentralDeChats {
   async conferirClaude(): Promise<SituacaoDoClaude> {
     let programa
     try {
-      programa = this.programa()
+      programa = await this.programa()
     } catch {
       return { instalado: false, conectado: null }
     }
@@ -377,14 +387,15 @@ export class CentralDeChats {
 
   /** Pedir de novo recomeça: quem fechou a página do navegador ficaria preso à espera dela. */
   async entrarNaConta(): Promise<void> {
-    const programa = this.programa()
+    const programa = await this.programa()
     this.entrada?.abort()
     const entrada = (this.entrada = new AbortController())
     const entrou = await entrar(programa, entrada.signal)
     if (!entrou && !entrada.signal.aborted) throw new RecusaDoCanal('Sign-in didn’t finish. Try again.')
   }
 
-  private programa() {
+  private async programa() {
+    await this.o.ambientePronto
     const { executavel, prefixo = [], pastaDeArquivos: pasta } = this.o
     return { executavel, prefixo, pasta, ambiente: ambienteDoClaude(this.o.ambiente, '') }
   }
@@ -438,6 +449,7 @@ export class CentralDeChats {
     vivo.iniciadoEm = Date.now()
     this.mudou()
     try {
+      await this.o.ambientePronto
       // Já aqui: o chat que falha ao abrir não está dormindo.
       this.o.banco.marcarDormindo(id, false)
       const card = this.card(id)

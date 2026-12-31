@@ -4,6 +4,7 @@ import { BONS_HABITOS } from '../nucleo/habitos'
 import { ehAntigo, maisRecente } from '../nucleo/regras'
 import { AJUDAS, COMECOS, EQUIPE, montarPedido, todasAsAjudas, type Comeco } from './ajudas'
 import { Icone } from './Icone'
+import { MAC } from './sistema'
 import { quantosChats } from './textos'
 
 /** Devolve verdadeiro se o pedido deu certo; o erro vira o aviso da tela. */
@@ -396,7 +397,7 @@ export function Configuracoes({ estado, central, aoImportar, aviso, tentar, aoFe
       <Dialogo titulo="Settings" aviso={aviso} aoFechar={aoFechar}>
         <label className="marcar">
           <input type="checkbox" checked={estado.iniciaComWindows} onChange={(e) => tentar(() => central.configurar({ iniciaComWindows: e.target.checked }))} />
-          Start with Windows
+          {MAC ? 'Start at login' : 'Start with Windows'}
         </label>
         <form
           onSubmit={(evento) => {

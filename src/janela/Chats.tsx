@@ -4,6 +4,7 @@ import { ehAntigo, maisRecente } from '../nucleo/regras'
 import type { Tentar } from './Dialogos'
 import { Icone } from './Icone'
 import { MenuDoChat, type PedidoDoChat } from './Menu'
+import { comAtalho } from './sistema'
 import { andamento, detalheDoAntigo, ESTADOS, estadoDe, textoEsperando } from './textos'
 
 const ARRASTADO = 'application/x-card'
@@ -82,7 +83,7 @@ export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central
                 aria-label={card.nome}
                 aria-describedby={`sobre-${card.id}`}
                 title={card.pasta}
-                onClick={(e) => aoAbrir(card.id, e.ctrlKey)}
+                onClick={(e) => aoAbrir(card.id, comAtalho(e))}
               >
                 <span className="cabeca">
                   <span className="ponto" />
@@ -132,7 +133,7 @@ export function Chats({ titulo, cards, projetoDe, focado, ligadosAoFoco, central
             <ul>
               {antigos.map((card) => (
                 <li key={card.id} className={sobre === card.id ? 'antigo sobre' : 'antigo'} {...arrastavel(card)}>
-                  <button type="button" id={`abrir-${card.id}`} className="reabrir" aria-label={card.nome} aria-describedby={`sobre-${card.id}`} title="Open again" onClick={(e) => aoAbrir(card.id, e.ctrlKey)}>
+                  <button type="button" id={`abrir-${card.id}`} className="reabrir" aria-label={card.nome} aria-describedby={`sobre-${card.id}`} title="Open again" onClick={(e) => aoAbrir(card.id, comAtalho(e))}>
                     <span className="nome">
                       {card.nome}
                       {projetoDe && <small>{projetoDe(card)}</small>}

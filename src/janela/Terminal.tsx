@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm } from '@xterm/xterm'
 import type { CardNaTela, Central } from '../nucleo/contratos'
+import { MAC } from './sistema'
 import { estadoDe } from './textos'
 
 // Abrir e fechar o mesmo card vão em fila: um fechar que ultrapassa um abrir lento deixaria o principal mandando saída.
@@ -44,7 +45,7 @@ export function Terminal({ central, card, projeto, ligados, menu, focado, vez, a
     const xterm = new Xterm({
       scrollback: 3000,
       cursorBlink: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-      fontFamily: "'Cascadia Mono', Consolas, monospace",
+      fontFamily: "'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace",
       fontSize: 13,
       theme: { background: '#14161a', foreground: '#e4e6ea' },
       linkHandler: {
@@ -67,6 +68,9 @@ export function Terminal({ central, card, projeto, ligados, menu, focado, vez, a
         if (apertou) avisos.current.aoSair()
       } else if (tecla.key === 'Enter' && tecla.shiftKey) {
         if (apertou) central.escrever(id, '\x1b\r')
+      } else if (MAC) {
+        // Ctrl+C e Ctrl+V são do Claude; Cmd+C e Cmd+V chegam pelo menu Edit, como eventos que o xterm já trata.
+        return true
       } else if (tecla.ctrlKey && tecla.key.toLowerCase() === 'c' && xterm.hasSelection()) {
         if (apertou) {
           navigator.clipboard.writeText(xterm.getSelection()).catch(avisos.current.aoFalhar)

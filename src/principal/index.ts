@@ -3,13 +3,15 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, session, shell, Tray } from 'electron'
 import { RecusaDoCanal } from '../claude/canal'
 import { acharClaude } from '../claude/comando'
+import { completarPath, NO_MAC } from '../claude/sistema'
 import { abrirBanco } from '../dados/banco'
 import type { Cor } from '../nucleo/contratos'
 import { estaInteiro, procurarAtualizacao } from './atualizacao'
 import { CentralDeChats } from './central'
+import { criarEncerramento } from './encerramento'
 import { criarPedidos } from './pedidos'
 
 // Sem GPU o app usa cerca de metade da memória (medido em 24/12/2026, docs/planos/app-de-chats.md).
@@ -19,6 +21,8 @@ nativeTheme.themeSource = 'dark'
 
 const PAGINA = join(import.meta.dirname, '../renderer/index.html')
 const ICONE = join(app.getAppPath(), 'recursos/icone.png')
+/** O Mac acha o `@2x` ao lado e, pelo nome, pinta o ícone conforme a barra de menus. */
+const ICONE_DA_BANDEJA = NO_MAC ? join(app.getAppPath(), 'recursos/bandejaTemplate.png') : ICONE
 const NA_BANDEJA = '--bandeja'
 const USO_A_CADA_MS = 5 * 60_000
 const PROCURA_ATUALIZACAO_MS = 30_000
@@ -70,10 +74,34 @@ function mostrar(): void {
 }
 
 function iniciarComWindows(liga: boolean): void {
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: liga, args: [NA_BANDEJA] })
+  if (app.isPackaged) app.setLoginItemSettings(NO_MAC ? { openAtLogin: liga } : { openAtLogin: liga, args: [NA_BANDEJA] })
+}
+
+/** O Mac não passa argumentos a quem abre com o sistema. */
+const abriuComOSistema = () => (NO_MAC ? app.getLoginItemSettings().wasOpenedAtLogin : process.argv.includes(NA_BANDEJA))
+
+/** No Mac, copiar, colar e sair pelo teclado dependem do menu. O padrão do Electron traria também recarregar a janela. */
+function menuDoMac(): Menu {
+  return Menu.buildFromTemplate([
+    {
+      label: 'Chat Deck',
+      submenu: [
+        { role: 'about', label: 'About Chat Deck' },
+        { type: 'separator' },
+        { role: 'hide', label: 'Hide Chat Deck' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit', label: 'Quit Chat Deck' },
+      ],
+    },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
+  ])
 }
 
 async function subir(): Promise<void> {
+  if (NO_MAC) Menu.setApplicationMenu(menuDoMac())
   const dados = app.getPath('userData')
   mkdirSync(dados, { recursive: true })
   const banco = abrirBanco(join(dados, 'central.db'))
@@ -90,10 +118,11 @@ async function subir(): Promise<void> {
     banco,
     // Procurado a cada uso: o app abre sem o Claude e o acha assim que a pessoa o instala.
     get executavel() {
-      return mentira ? 'node.exe' : acharClaude()
+      return mentira ? (NO_MAC ? 'node' : 'node.exe') : acharClaude()
     },
     prefixo: mentira ? [mentira] : [],
     ambiente: process.env,
+    ambientePronto: NO_MAC ? completarPath(process.env).catch(() => undefined) : undefined,
     pastaDeArquivos: dados,
     pastaDoClaude: teste && mentira ? join(teste, 'claude') : (process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')),
     aoMudar: (estado) => {
@@ -114,7 +143,8 @@ async function subir(): Promise<void> {
   const configura = () => iniciarComWindows(banco.lerConfig().iniciaComWindows)
   const pastaDaAtualizacao = join(dados, 'atualizacao')
   const procura = async () => {
-    const achada = await procurarAtualizacao(pastaDaAtualizacao, app.getVersion())
+    // No Mac a versão nova é instalada à mão.
+    const achada = NO_MAC ? null : await procurarAtualizacao(pastaDaAtualizacao, app.getVersion())
     nova.haAtualizacao(achada?.versao ?? null)
     return achada
   }
@@ -150,7 +180,7 @@ async function subir(): Promise<void> {
   })
   configura()
 
-  bandeja = new Tray(nativeImage.createFromPath(ICONE))
+  bandeja = new Tray(nativeImage.createFromPath(ICONE_DA_BANDEJA))
   bandeja.setToolTip('Chat Deck')
   bandeja.setContextMenu(
     Menu.buildFromTemplate([
@@ -159,7 +189,8 @@ async function subir(): Promise<void> {
       { label: 'Quit and close chats', click: () => app.quit() },
     ]),
   )
-  bandeja.on('click', mostrar)
+  // No Mac o clique já abre o menu.
+  if (!NO_MAC) bandeja.on('click', mostrar)
 
   const copia = () => {
     try {
@@ -178,19 +209,15 @@ async function subir(): Promise<void> {
     if (janela && !janela.isMinimized()) void nova.atualizarUso()
   }, USO_A_CADA_MS)
 
-  let saiu = false
-  app.on('before-quit', (evento) => {
-    if (saiu) return
-    evento.preventDefault()
-    void nova.encerrar().finally(() => {
-      banco.fechar()
-      saiu = true
-      app.quit()
-    })
-  })
+  const encerramento = criarEncerramento(nova, banco, () => app.quit())
+  // Também ao encerrar a sessão da pessoa.
+  if (NO_MAC) powerMonitor.on('shutdown', encerramento.sistemaVaiDesligar)
+  app.on('before-quit', encerramento.antesDeSair)
 
   const chats = nova.iniciar()
-  if (!process.argv.includes(NA_BANDEJA)) mostrar()
+  if (!abriuComOSistema()) mostrar()
+  // Clique no Dock. Só agora: antes, abrir com o sistema mostraria a janela.
+  app.on('activate', mostrar)
   await chats
 }
 

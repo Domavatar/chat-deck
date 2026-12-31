@@ -1,6 +1,6 @@
 # Chat Deck
 
-A Windows app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
+A Windows and Mac app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
 
 ![A project with its chats on the left and an open terminal](docs/imagens/tela.png)
 
@@ -50,8 +50,8 @@ The interface and this README are in English. The code, its comments and the oth
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit.
-- [Claude Code](https://code.claude.com/docs/en/setup), installed with the Windows installer and signed in to your account.
+- Windows 10 or 11, 64-bit, or a Mac with an Apple chip.
+- [Claude Code](https://code.claude.com/docs/en/setup), installed with its native installer and signed in to your account.
 - To build the installer or develop: [Node.js](https://nodejs.org) 24 or later and [Git](https://git-scm.com).
 
 ## Installation
@@ -59,7 +59,7 @@ The interface and this README are in English. The code, its comments and the oth
 There is no published installer to download yet. Build your own:
 
 ```powershell
-git clone https://github.com/Domavatar/central-de-chats.git chat-deck
+git clone https://github.com/Domavatar/chat-deck.git
 cd chat-deck
 npm ci
 npm run instalador
@@ -67,9 +67,13 @@ npm run instalador
 
 Then run `dist\Chat Deck Setup <version>.exe`. The installer is not signed, so Windows may ask you to confirm.
 
+On a Mac, run `npm run instalador:mac` instead, open `dist/Chat Deck-<version>-arm64.dmg` and drag the app to **Applications**. The app is not signed with an Apple account, so macOS blocks the first opening: go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
+
 ### Updating
 
 Raise the version in `package.json` and run `npm run instalador` again. The app installed on the same machine notices the new version within 30 seconds and shows the update button. Updating closes the app and interrupts responses in progress; the chats come back right after.
+
+On a Mac, build the new version, quit the app and replace it in **Applications**.
 
 ## Usage
 
@@ -88,7 +92,9 @@ Raise the version in `package.json` and run `npm run instalador` again. The app 
 | Delete a project | **...** next to its name, **Delete project**. The project folder is not changed |
 | Delete several old ones | **Clean up...**, in **Old chats** or **Old projects** |
 
-Closing the window keeps the chats running in the Windows tray. To shut everything down, use **Quit and close chats** on the tray icon.
+On a Mac, use Cmd in place of Ctrl.
+
+Closing the window keeps the chats running in the Windows tray or the Mac menu bar. To shut everything down, use **Quit and close chats** on the tray icon.
 
 ## Development
 
@@ -110,7 +116,8 @@ npm run dev
 | `npm run dev` | Opens the app in development mode |
 | `npm run check` | Lint, types and unit tests |
 | `npm run e2e` | Builds the app and tests it end to end with a simulated Claude. Opens windows on screen |
-| `npm run instalador` | Builds the installer and hands it to the app on this machine |
+| `npm run instalador` | Builds the Windows installer and hands it to the app on this machine |
+| `npm run instalador:mac` | Builds the Mac installer. Runs only on a Mac |
 
 ### Structure
 
@@ -148,7 +155,7 @@ The reasons behind each choice are in [`docs/planos/app-de-chats.md`](docs/plano
 
 ## Data and security
 
-- The app's data is stored in `%APPDATA%\central-de-chats`, a folder named after the app's former name. Conversations stay in Claude Code's own files.
+- The app's data is stored in `%APPDATA%\central-de-chats`, or `~/Library/Application Support/central-de-chats` on a Mac, a folder named after the app's former name. Conversations stay in Claude Code's own files.
 - The app has no telemetry and makes no network calls of its own. Claude Code is what reaches the internet.
 - The channel between the chats and the app only listens on `127.0.0.1`, with one token per chat, renewed every time the app opens.
 - The window runs isolated from Node, and every request it makes is validated against a schema.
@@ -157,9 +164,9 @@ The reasons behind each choice are in [`docs/planos/app-de-chats.md`](docs/plano
 
 ## Limitations
 
-- Windows only.
+- Windows and Macs with an Apple chip only. The Mac version is new and is updated by hand.
 - Chat status and the usage meter read Claude Code formats that are undocumented and may change in a new version.
-- Uninstalling the app does not delete `%APPDATA%\central-de-chats`.
+- Uninstalling the app does not delete its data folder.
 
 ## Contributing
 
