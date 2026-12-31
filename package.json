@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Linked Claude Code chats in one window, for Windows and Mac",
   "author": "Domavatar",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "repository": "github:Domavatar/chat-deck",
   "main": "out/main/index.js",
   "engines": {
     "node": ">=24"

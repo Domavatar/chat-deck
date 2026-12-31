@@ -1,6 +1,6 @@
 # Plano: 0.8.0, o app no Mac
 
-Escrito em 30/12/2026. Estado: adaptação aprovada e feita em 30/12/2026; falta o Mac de uso diário. A ordem trocou com a do Linux, que fica para a 0.9.
+Escrito em 30/12/2026. Estado: adaptação aprovada e feita em 30/12/2026; falta um Mac de uso diário. A ordem trocou com a do Linux, que fica para a 0.9.
 
 ## Limites
 
@@ -36,7 +36,7 @@ Gasto: 3 rodadas, cerca de 50 minutos da cota.
 Com a adaptação junta, em `feat/mac`: `npm run check` inteiro, 25 dos 26 casos do E2E (o do instalador do Windows é pulado) e o app empacotado passaram.
 O app abriu com o PATH mínimo do Finder e achou um programa que só o shell de login conhece. Reabrir pelo sistema e sair com Cmd+Q também passaram. Gasto: cerca de 30 minutos da cota.
 
-### Só no Mac de uso diário
+### Só num Mac de uso diário
 
 - Claude de verdade, "Sign in" e notificações.
 - Liberar o app na primeira abertura.
@@ -59,7 +59,7 @@ O app abriu com o PATH mínimo do Finder e achou um programa que só o shell de 
 | `index.ts` | bandeja, `--bandeja` no início | barra de menus, clique no Dock reabre a janela, Cmd+Q encerra os chats, início sem janela por outro meio |
 | `atualizacao.ts` | instalador `.exe` deixado na pasta | desligada |
 | janela | Ctrl+clique, Ctrl+B, Ctrl+Shift+setas, Ctrl+C e V, "Start with Windows" | Cmd no lugar do Ctrl, porque Ctrl+clique é o botão direito; "Start at login" |
-| `electron-builder.yml` | NSIS x64 | DMG para o chip Apple, ícone de 512 px ou mais |
+| `electron-builder.yml` | NSIS x64 | DMG para chip Apple, ícone de 512 px ou mais |
 
 O que difere fica junto em `src/claude/sistema.ts`, sem uma camada de classes. O banco, as mensagens e as regras não mudam.
 
@@ -75,7 +75,7 @@ B e C correm juntas depois da A.
 
 - Vários testes usam caminhos `C:\`, `node.exe` e `taskkill`. Na prova, só 6 falharam. Os do Windows continuam iguais e são pulados no Mac; os do Mac são novos. Mudar um teste antigo depende da permissão da pessoa.
 - No Mac do GitHub: `npm run check`, o E2E com o Claude de mentira e o instalador.
-- Só no Mac de uso diário: Claude de verdade, "Sign in", notificações, barra de menus, liberar o app na primeira abertura e um dia de uso.
+- Só num Mac de uso diário: Claude de verdade, "Sign in", notificações, barra de menus, liberar o app na primeira abertura e um dia de uso.
 
 ## Custo
 
@@ -83,5 +83,5 @@ A documentação do GitHub dá 2.000 minutos por mês a repositório privado no 
 
 ## Falta saber
 
-- Versão do macOS.
+- Versões do macOS anteriores à 15.
 - Se o Claude Code já está instalado e com a conta dele.

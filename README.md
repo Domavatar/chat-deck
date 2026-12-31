@@ -2,6 +2,8 @@
 
 A Windows and Mac app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
 
+This is an independent personal project. It is not made, endorsed or supported by Anthropic, and it needs your own Claude Code account.
+
 ![A project with its chats on the left and an open terminal](docs/imagens/tela.png)
 
 ## Contents
@@ -170,15 +172,8 @@ The reasons behind each choice are in [`docs/planos/app-de-chats.md`](docs/plano
 
 ## Contributing
 
-This is a personal project. To propose a change:
-
-1. Create a branch from `main`, such as `feat/short-name` or `fix/short-name`.
-2. Write code and documents in Portuguese, and the text shown in the app and this README in English. Commits use the type in English and the message in Portuguese: `feat: a fila de mensagens`.
-3. Cover the new behavior with a test and run `npm run check`.
-4. Open a pull request saying what changed, why and how it was verified.
-
-The code rules are in [`CLAUDE.md`](CLAUDE.md), in Portuguese.
+Bugs and ideas go in the [issues](https://github.com/Domavatar/chat-deck/issues). To send code, read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. For a vulnerability, follow [`SECURITY.md`](SECURITY.md).
 
 ## License
 
-No license has been set. Without one, all rights are reserved by the author.
+[PolyForm Noncommercial 1.0.0](LICENSE). You may use, study, change and share the app for noncommercial purposes, keeping the license and the copyright notice. Selling it or any other commercial use, including use inside a company, needs the author's permission. The code is public, but this is not an open source license.
