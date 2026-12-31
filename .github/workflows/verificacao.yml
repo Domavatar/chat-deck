@@ -1,5 +1,5 @@
 name: Verificação
-on: pull_request
+on: { pull_request: , push: { branches: [main] } }
 permissions: { contents: read }
 concurrency: { group: 'verificacao-${{ github.ref }}', cancel-in-progress: true }
 jobs:
