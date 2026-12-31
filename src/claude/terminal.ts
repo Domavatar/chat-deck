@@ -78,29 +78,37 @@ function rascunhoDepoisDe(dados: string, antes: boolean): boolean {
   return rascunho
 }
 
-let paraMatar: number[] = []
+let lote: { raizes: number[]; mortos: Promise<void> } | undefined
 
 /** Vários taskkill juntos disputam a CPU entre si: quem encerra no mesmo instante, como ao fechar o app, divide um só. Um pid que já sumiu não impede os outros. */
-function matarArvore(pid: number): void {
-  paraMatar.push(pid)
-  if (paraMatar.length > 1) return
-  queueMicrotask(() => {
-    const raizes = paraMatar
-    paraMatar = []
+function matarArvore(pid: number): Promise<void> {
+  if (lote) {
+    lote.raizes.push(pid)
+    return lote.mortos
+  }
+  const raizes = [pid]
+  const mortos = Promise.resolve().then(async () => {
+    lote = undefined
     if (NO_MAC) {
-      void arvoreNoMac(raizes).catch(() => raizes).then((pids) => pids.forEach(matar))
+      const pids = await arvoreNoMac(raizes).catch(() => raizes)
+      for (const cada of pids) sinalizar(cada, 'SIGKILL')
+      // Os filhos podem sair um pouco depois do processo principal.
+      for (const limite = Date.now() + LIMITE_PARA_ENCERRAR; pids.some((cada) => sinalizar(cada, 0)) && Date.now() < limite; ) await esperar(10)
       return
     }
     const pids = raizes.flatMap((cada) => ['/PID', String(cada)])
     execFile(TASKKILL, [...pids, '/T', '/F'], { windowsHide: true }, () => {})
   })
+  lote = { raizes, mortos }
+  return mortos
 }
 
-function matar(pid: number): void {
+/** Falso se o processo já saiu. O sinal 0 só pergunta. */
+function sinalizar(pid: number, sinal: 'SIGKILL' | 0): boolean {
   try {
-    process.kill(pid, 'SIGKILL')
+    return process.kill(pid, sinal)
   } catch {
-    // Já saiu.
+    return false
   }
 }
 
@@ -181,8 +189,8 @@ export function abrirTerminal({ executavel, argumentos, pasta, ambiente, colunas
     if (encerrado) return
     const saiu = new Promise<void>((resolve) => aoEncerrar.add(() => resolve()))
     // Com o código de saída já conhecido, o pid pode ser de outro processo.
-    if (agente?.exitCode === undefined) matarArvore(pty.pid)
-    await Promise.race([saiu, esperar(LIMITE_PARA_ENCERRAR, undefined, { ref: false })])
+    const mortos = agente?.exitCode === undefined ? matarArvore(pty.pid) : undefined
+    await Promise.race([Promise.all([saiu, mortos]), esperar(LIMITE_PARA_ENCERRAR, undefined, { ref: false })])
     soltarConPty()
   }
 

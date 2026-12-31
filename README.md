@@ -1,5 +1,16 @@
 # Chat Deck
 
+[![Checks](https://github.com/Domavatar/chat-deck/actions/workflows/verificacao.yml/badge.svg?branch=main)](https://github.com/Domavatar/chat-deck/actions/workflows/verificacao.yml)
+![Version](https://img.shields.io/github/package-json/v/Domavatar/chat-deck?label=version)
+![Platforms: Windows and macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-555)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial-555)](LICENSE)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![Electron](https://img.shields.io/badge/Electron-47848F?logo=electron&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+
 A Windows and Mac app that brings your [Claude Code](https://code.claude.com/docs) chats together in three columns: projects, chats and terminal. Chats can be linked to each other and exchange messages. If the app closes or the computer goes down, the chats come back on their own, with their conversations and links.
 
 This is an independent personal project. It is not made, endorsed or supported by Anthropic, and it needs your own Claude Code account.
@@ -36,7 +47,13 @@ This is an independent personal project. It is not made, endorsed or supported b
 
 ## Languages and technologies
 
-The app is written in **TypeScript**, with **CSS** for the interface, **SQL** for the database and a few **JavaScript** support scripts.
+| Language | Where it is used |
+| :-- | :-- |
+| TypeScript | The whole app: main process, bridge, interface and tests |
+| CSS | The look of the interface and its six color palettes |
+| SQL | Database tables, migrations and queries |
+| JavaScript | Support scripts: the update delivery, the Mac check and the simulated Claude used in tests |
+| HTML | The page that loads the interface |
 
 | Part | Technology |
 | :-- | :-- |
@@ -105,6 +122,8 @@ npm ci
 npx install-electron
 npm run dev
 ```
+
+On a Mac, run `npm run prepara:mac` after `npm ci`. Without it, the terminals do not open.
 
 Without the `CENTRAL_TESTE` variable, the development app uses the same data as the installed one. To keep them apart:
 

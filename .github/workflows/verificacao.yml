@@ -1,5 +1,5 @@
 name: Verificação
-on: pull_request
+on: { pull_request: , push: { branches: [main] } }
 permissions: { contents: read }
 concurrency: { group: 'verificacao-${{ github.ref }}', cancel-in-progress: true }
 jobs:
@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - if: runner.os == 'macOS'
+        run: npm run prepara:mac
       - run: npm run check
       - run: npm run build
   mac:
